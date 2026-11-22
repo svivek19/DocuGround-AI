@@ -30,10 +30,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex h-screen w-full bg-background antialiased text-foreground overflow-hidden">
-      {/* Sidebar */}
-      <aside className="w-64 border-r border-border bg-card flex flex-col shrink-0">
+      {/* Sidebar - Fixed Height and Pinned */}
+      <aside className="w-64 border-r border-border bg-card flex flex-col shrink-0 h-full overflow-hidden select-none">
         {/* Brand Header */}
-        <div className="h-14 border-b border-border flex items-center px-4 gap-2.5">
+        <div className="h-14 border-b border-border flex items-center px-4 gap-2.5 shrink-0">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-sm shadow-sm">
             <Terminal className="h-4 w-4" />
           </div>
@@ -48,7 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Workspace Switcher */}
-        <div className="p-3 border-b border-border bg-accent/30">
+        <div className="p-3 border-b border-border bg-accent/30 shrink-0">
           <WorkspaceSwitcher />
         </div>
 
@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         {/* Security & Isolation Status Indicator */}
-        <div className="px-4 py-3 border-t border-border bg-secondary/30">
+        <div className="px-4 py-3 border-t border-border bg-secondary/30 shrink-0">
           <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
             <span className="font-medium">Tenant Isolated (RLS Active)</span>
@@ -87,7 +87,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* User Profile */}
-        <div className="h-16 border-t border-border px-4 flex items-center justify-between">
+        <div className="h-16 border-t border-border px-4 flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5 truncate">
             <UserButton />
             {isLoaded && user && (
@@ -104,9 +104,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <main className="flex-1 flex flex-col overflow-y-auto bg-background">
-        <header className="h-14 border-b border-border bg-card/60 backdrop-blur-sm px-6 flex items-center justify-between shrink-0">
+      {/* Main View Area: Fixed Navbar at Top, Only Center Content Scrolls */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        {/* Sticky Fixed Top Navbar */}
+        <header className="h-14 border-b border-border bg-card/80 backdrop-blur-md px-6 flex items-center justify-between shrink-0 z-20">
           <div className="flex items-center gap-3">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Environment
@@ -140,8 +141,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <div className="p-8 max-w-6xl w-full mx-auto">{children}</div>
-      </main>
+        {/* Center Content: ONLY THIS SCROLLS */}
+        <main className="flex-1 overflow-y-auto bg-background min-w-0">
+          <div className="p-8 max-w-6xl w-full mx-auto">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }
