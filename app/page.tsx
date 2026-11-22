@@ -21,6 +21,7 @@ import {
   Users,
 } from "lucide-react";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { Suspense } from "react";
 
 export default function HomePage() {
@@ -46,6 +47,7 @@ export default function HomePage() {
         </nav>
 
         <div className="flex items-center gap-3">
+          <ThemeToggle />
           <Suspense fallback={<div className="w-20 h-8" />}>
             <Show when="signed-out">
               <SignInButton mode="modal">

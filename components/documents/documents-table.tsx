@@ -5,6 +5,7 @@ import { DocumentItem, DocumentStatus } from "@/types/documents";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   FileText,
   Search,
@@ -35,6 +36,8 @@ export function DocumentsTable({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmDoc, setConfirmDoc] = useState<DocumentItem | null>(null);
 
   const canDelete = userRole === "OWNER" || userRole === "ADMIN";
 
@@ -44,13 +47,15 @@ export function DocumentsTable({
     return matchesSearch && matchesStatus;
   });
 
-  const handleDelete = async (docId: string) => {
-    if (!confirm("Are you sure you want to delete this document? This will remove all chunks and storage files.")) {
-      return;
-    }
-    setDeletingId(docId);
+  const handleDeleteConfirmed = async () => {
+    if (!confirmDoc) return;
+    setActionError(null);
+    setDeletingId(confirmDoc.id);
     try {
-      await onDeleteDocument(docId);
+      await onDeleteDocument(confirmDoc.id);
+      setConfirmDoc(null);
+    } catch (err: any) {
+      setActionError(err.message || "Failed to delete document");
     } finally {
       setDeletingId(null);
     }
@@ -118,6 +123,13 @@ export function DocumentsTable({
 
   return (
     <div className="space-y-4">
+      {actionError && (
+        <div className="flex items-center gap-2 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs animate-in fade-in">
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>{actionError}</span>
+        </div>
+      )}
+
       {/* Search and Filters Bar */}
       <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-sm">
@@ -217,7 +229,7 @@ export function DocumentsTable({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() => handleDelete(doc.id)}
+                          onClick={() => setConfirmDoc(doc)}
                           disabled={deletingId === doc.id || doc.status === "DELETING"}
                           className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
                           title="Delete document"
@@ -237,6 +249,17 @@ export function DocumentsTable({
           </table>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!confirmDoc}
+        onOpenChange={(open) => !open && setConfirmDoc(null)}
+        title="Delete Document"
+        description={`Are you sure you want to delete "${confirmDoc?.filename}"? This will permanently remove all text chunks, vector embeddings, and storage files. This action cannot be undone.`}
+        confirmText="Delete Document"
+        variant="destructive"
+        isLoading={deletingId === confirmDoc?.id}
+        onConfirm={handleDeleteConfirmed}
+      />
     </div>
   );
 }

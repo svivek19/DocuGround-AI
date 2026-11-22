@@ -5,6 +5,7 @@ import { WorkspaceMemberDetail } from "@/types/documents";
 import { WorkspaceRole } from "@/types/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   ShieldAlert,
   UserCheck,
@@ -36,6 +37,7 @@ export function MembersTable({
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmMember, setConfirmMember] = useState<WorkspaceMemberDetail | null>(null);
 
   const canManageMembers = actorRole === "OWNER" || actorRole === "ADMIN";
 
@@ -64,18 +66,17 @@ export function MembersTable({
     }
   };
 
-  const handleRemove = async (member: WorkspaceMemberDetail) => {
-    const isSelf = member.userId === currentUserId;
-    const confirmPrompt = isSelf
-      ? "Are you sure you want to leave this workspace?"
-      : `Are you sure you want to remove ${member.user.fullName || member.user.email} from this workspace?`;
+  const handleRemoveClick = (member: WorkspaceMemberDetail) => {
+    setConfirmMember(member);
+  };
 
-    if (!confirm(confirmPrompt)) return;
-
+  const handleRemoveConfirmed = async () => {
+    if (!confirmMember) return;
     setActionError(null);
-    setRemovingId(member.id);
+    setRemovingId(confirmMember.id);
     try {
-      await onRemoveMember(member.id);
+      await onRemoveMember(confirmMember.id);
+      setConfirmMember(null);
     } catch (err: any) {
       setActionError(err.message || "Failed to remove member");
     } finally {
@@ -196,7 +197,7 @@ export function MembersTable({
                             <Button
                               variant="ghost"
                               size="sm"
-                              onClick={() => handleRemove(member)}
+                              onClick={() => handleRemoveClick(member)}
                               disabled={removingId === member.id}
                               className="h-8 text-xs text-muted-foreground hover:text-destructive gap-1 px-2"
                               title="Remove member"
@@ -221,6 +222,31 @@ export function MembersTable({
           </table>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={!!confirmMember}
+        onOpenChange={(open) => !open && setConfirmMember(null)}
+        title={
+          confirmMember?.userId === currentUserId
+            ? "Leave Workspace"
+            : "Remove Team Member"
+        }
+        description={
+          confirmMember?.userId === currentUserId
+            ? "Are you sure you want to leave this workspace? You will immediately lose access to all documents, knowledge bases, and workspace activities."
+            : `Are you sure you want to remove ${
+                confirmMember?.user.fullName || confirmMember?.user.email
+              } from this workspace? They will immediately lose access to all workspace resources and document search.`
+        }
+        confirmText={
+          confirmMember?.userId === currentUserId
+            ? "Leave Workspace"
+            : "Remove Member"
+        }
+        variant="destructive"
+        isLoading={removingId === confirmMember?.id}
+        onConfirm={handleRemoveConfirmed}
+      />
     </div>
   );
 }

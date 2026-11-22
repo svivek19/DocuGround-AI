@@ -1,12 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTheme } from "next-themes";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Building2, ShieldCheck, Key, Clock, FileText } from "lucide-react";
+import { Building2, ShieldCheck, Key, Clock, FileText, Sun, Moon, Laptop, Palette } from "lucide-react";
 
 export default function WorkspaceSettingsPage() {
+  const { theme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
   const [activeWorkspace, setActiveWorkspace] = useState<any>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     fetch("/api/workspaces")
@@ -139,6 +146,76 @@ export default function WorkspaceSettingsPage() {
                   </p>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Appearance & Global Theme Card */}
+          <Card className="border-border">
+            <CardHeader>
+              <CardTitle className="text-base font-semibold flex items-center gap-2">
+                <Palette className="h-4 w-4 text-primary" />
+                Appearance & Theme Preferences
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Customize your visual theme across the DocuGround AI interface.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {mounted ? (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setTheme("light")}
+                    className={`flex items-center gap-3 p-3 rounded-lg border text-xs font-medium transition ${
+                      theme === "light"
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border hover:bg-muted/50 text-foreground"
+                    }`}
+                  >
+                    <Sun className="h-4 w-4 text-amber-500" />
+                    <div className="text-left">
+                      <div className="font-semibold">Light Mode</div>
+                      <div className="text-[10px] text-muted-foreground">Crisp light aesthetics</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTheme("dark")}
+                    className={`flex items-center gap-3 p-3 rounded-lg border text-xs font-medium transition ${
+                      theme === "dark"
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border hover:bg-muted/50 text-foreground"
+                    }`}
+                  >
+                    <Moon className="h-4 w-4 text-blue-400" />
+                    <div className="text-left">
+                      <div className="font-semibold">Dark Mode</div>
+                      <div className="text-[10px] text-muted-foreground">High contrast deep dark</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setTheme("system")}
+                    className={`flex items-center gap-3 p-3 rounded-lg border text-xs font-medium transition ${
+                      theme === "system"
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-border hover:bg-muted/50 text-foreground"
+                    }`}
+                  >
+                    <Laptop className="h-4 w-4 text-muted-foreground" />
+                    <div className="text-left">
+                      <div className="font-semibold">System Default</div>
+                      <div className="text-[10px] text-muted-foreground">Sync with OS settings</div>
+                    </div>
+                  </button>
+                </div>
+              ) : (
+                <div className="h-14 flex items-center justify-center text-xs text-muted-foreground">
+                  Loading theme settings...
+                </div>
+              )}
             </CardContent>
           </Card>
         </div>

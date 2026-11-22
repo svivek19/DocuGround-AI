@@ -86,7 +86,7 @@ export default function DocumentsPage() {
       setDocuments((prev) => prev.filter((d) => d.id !== docId));
     } else {
       const err = await res.json();
-      alert(err.error || "Failed to delete document");
+      throw new Error(err.error || "Failed to delete document");
     }
   };
 

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { UserButton, useUser } from "@clerk/nextjs";
+import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { WorkspaceSwitcher } from "@/components/workspace/workspace-switcher";
 import {
   LayoutDashboard,
@@ -122,6 +123,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div className="h-4 w-px bg-border hidden sm:block" />
             <div className="flex items-center gap-2.5">
+              <ThemeToggle />
+              <div className="h-4 w-px bg-border hidden sm:block" />
               {isLoaded && user && (
                 <div className="hidden md:flex flex-col text-right">
                   <span className="text-xs font-medium text-foreground leading-none">

@@ -89,6 +89,18 @@ npm run dev
 
 ---
 
+### Test Case 1.6: Global Theme Switching (Light, Dark, System)
+* **URL:** `http://localhost:3000/` and `http://localhost:3000/dashboard`
+* **Steps:**
+  1. On the landing page header or dashboard top navbar, click the **Theme Toggle** (Sun/Moon icon).
+  2. Select **Dark** &rarr; verify instantaneous smooth switch to deep dark theme across all cards, typography, and borders.
+  3. Select **Light** &rarr; verify clean, high-contrast light theme.
+  4. Select **System** &rarr; verify automatic synchronization with operating system theme preference.
+  5. Navigate to **Workspace Settings** (`/settings`) &rarr; test the **Appearance & Theme Preferences** card.
+* **Expected Result:** Immediate, persistent global theme switching across the entire application without page reload.
+
+---
+
 ## 3. Sprint 2 Test Suite: Workspace Management & Document Pipeline
 
 ### Test Case 2.1: Workspace Settings Inspection
@@ -137,11 +149,12 @@ npm run dev
 
 ---
 
-### Test Case 2.5: Last-Owner Protection Enforcement (Crucial Negative Test)
+### Test Case 2.5: Last-Owner Protection Enforcement via Custom Confirmation Modal
 * **URL:** `http://localhost:3000/settings/members`
 * **Steps:**
   1. On your own account (the only `OWNER`), click **Remove**.
-  2. Confirm the browser prompt.
+  2. Notice the custom **Leave Workspace** confirmation modal appears with title, warning, and confirmation buttons.
+  3. Click **Leave Workspace**.
 * **Expected Result:**
   * The server rejects the action.
   * A red alert displays:  
@@ -184,14 +197,17 @@ npm run dev
 
 ---
 
-### Test Case 2.9: Safe Document Deletion
+### Test Case 2.9: Safe Document Deletion via Custom Confirmation Modal
 * **URL:** `http://localhost:3000/documents`
 * **Steps:**
   1. Click the trash can icon on the row for `incident-response-runbook.txt`.
-  2. Confirm the browser prompt: *"Are you sure you want to delete this document?"*.
+  2. Notice the **Custom Confirmation Modal** appears (replacing default browser dialogs) with warning badge, document title, and destructive action description.
+  3. Click **Cancel** &rarr; verify dialog dismisses and document remains intact.
+  4. Click the trash can icon again and click **Delete Document** in the modal.
 * **Expected Result:**
-  * Document status briefly marks `DELETING`.
-  * The document is removed from the table and deleted from storage.
+  * Modal animates a loading spinner during deletion.
+  * Document is removed from the table and deleted from storage.
+  * If an error occurs, a styled red alert banner appears above the search bar (no browser alerts).
 
 ---
 
