@@ -8,7 +8,7 @@ on:
 
 jobs:
   check:
-    name: Lint, Type Check & Test
+    name: Lint, Type Check, Test & Build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -17,7 +17,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: "npm"
 
       - name: Install dependencies
@@ -31,4 +31,15 @@ jobs:
 
       - name: Run unit & authorization tests
         run: npm test
+
+      - name: Verify production build
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: pk_test_dummy_key_for_ci
+          CLERK_SECRET_KEY: sk_test_dummy_secret_for_ci
+          NEXT_PUBLIC_SUPABASE_URL: https://auuoquxeitxascnuyorb.supabase.co
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: dummy_anon_key
+          SUPABASE_SERVICE_ROLE_KEY: dummy_service_role_key
+          NEXT_PUBLIC_APP_URL: http://localhost:3000
+        run: npm run build
+
 

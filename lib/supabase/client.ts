@@ -9,7 +9,13 @@ const supabaseAnonKey =
 /**
  * Client-safe Supabase instance (respects RLS)
  */
-export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey);
+export const supabaseClient = createClient(supabaseUrl, supabaseAnonKey, {
+  auth: {
+    persistSession: false,
+    autoRefreshToken: false,
+  },
+  realtime: false as any,
+});
 
 /**
  * Server-side Service Role Supabase Client
@@ -22,6 +28,7 @@ export function getServiceRoleClient() {
       persistSession: false,
       autoRefreshToken: false,
     },
+    realtime: false as any,
   });
 }
 
