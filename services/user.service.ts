@@ -18,10 +18,10 @@ export class UserService {
       return existing;
     }
 
-    const email = clerkUser.emailAddresses[0]?.emailAddress;
-    if (!email) {
-      throw new Error("Clerk user must have an email address");
-    }
+    const email =
+      clerkUser.emailAddresses[0]?.emailAddress ||
+      clerkUser.primaryEmailAddress?.emailAddress ||
+      (clerkUser.username ? `${clerkUser.username}@docuground.local` : `${clerkUser.id}@docuground.local`);
 
     const fullName = [clerkUser.firstName, clerkUser.lastName]
       .filter(Boolean)

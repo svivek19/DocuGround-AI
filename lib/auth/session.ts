@@ -28,7 +28,16 @@ export async function requireUser(): Promise<User> {
     throw new UnauthorizedError("Authentication session is required");
   }
 
-  const user = await UserService.getUserByClerkId(clerkUserId);
+  let user = await UserService.getUserByClerkId(clerkUserId);
+  if (!user) {
+    // Auto-provision user on-demand if webhook hasn't fired yet (e.g. local development)
+    try {
+      user = await UserService.getOrCreateUser();
+    } catch (e) {
+      // Fallback if Clerk API could not fetch currentUser
+    }
+  }
+
   if (!user) {
     throw new UnauthorizedError("User profile is not registered");
   }

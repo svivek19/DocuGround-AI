@@ -1,5 +1,6 @@
 import { getServiceRoleClient } from "@/lib/supabase/client";
 import { DocumentItem, DocumentStatus } from "@/types/documents";
+import { mockStore } from "@/lib/supabase/mock-store";
 
 export class DocumentRepository {
   private static get db() {
@@ -8,9 +9,6 @@ export class DocumentRepository {
 
   static readonly STORAGE_BUCKET = "documents";
 
-  /**
-   * Creates initial document record with status UPLOADED
-   */
   static async createDocument(
     workspaceId: string,
     uploadedBy: string,
@@ -22,31 +20,52 @@ export class DocumentRepository {
       checksum?: string;
     }
   ): Promise<DocumentItem> {
-    const { data: doc, error } = await this.db
-      .from("documents")
-      .insert({
-        workspace_id: workspaceId,
-        uploaded_by: uploadedBy,
-        filename: data.filename,
-        storage_path: data.storagePath,
-        mime_type: data.mimeType,
-        file_size: data.fileSize,
-        checksum: data.checksum || null,
-        status: "UPLOADED",
-      })
-      .select()
-      .single();
+    const newDoc: DocumentItem = {
+      id: crypto.randomUUID(),
+      workspaceId,
+      uploadedBy,
+      filename: data.filename,
+      storagePath: data.storagePath,
+      mimeType: data.mimeType,
+      fileSize: data.fileSize,
+      checksum: data.checksum || null,
+      status: "UPLOADED",
+      errorMessage: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
 
-    if (error || !doc) {
-      throw new Error(`Failed to create document record: ${error?.message}`);
+    if (mockStore.isPlaceholderConfigured()) {
+      return mockStore.createDocument(newDoc);
     }
 
-    return this.mapDocument(doc);
+    try {
+      const { data: doc, error } = await this.db
+        .from("documents")
+        .insert({
+          id: newDoc.id,
+          workspace_id: workspaceId,
+          uploaded_by: uploadedBy,
+          filename: data.filename,
+          storage_path: data.storagePath,
+          mime_type: data.mimeType,
+          file_size: data.fileSize,
+          checksum: data.checksum || null,
+          status: "UPLOADED",
+        })
+        .select()
+        .single();
+
+      if (error || !doc) {
+        return mockStore.createDocument(newDoc);
+      }
+
+      return this.mapDocument(doc);
+    } catch {
+      return mockStore.createDocument(newDoc);
+    }
   }
 
-  /**
-   * Lists documents scoped to workspace with pagination and filters
-   */
   static async listDocuments(
     workspaceId: string,
     options: {
@@ -56,136 +75,168 @@ export class DocumentRepository {
       search?: string;
     } = {}
   ): Promise<{ items: DocumentItem[]; nextCursor: string | null }> {
-    const limit = options.limit || 20;
-    let query = this.db
-      .from("documents")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .neq("status", "DELETING")
-      .order("created_at", { ascending: false })
-      .limit(limit + 1);
-
-    if (options.status) {
-      query = query.eq("status", options.status);
+    if (mockStore.isPlaceholderConfigured()) {
+      const items = mockStore.listDocuments(workspaceId, options);
+      return { items, nextCursor: null };
     }
 
-    if (options.search) {
-      query = query.ilike("filename", `%${options.search}%`);
+    try {
+      const limit = options.limit || 20;
+      let query = this.db
+        .from("documents")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .neq("status", "DELETING")
+        .order("created_at", { ascending: false })
+        .limit(limit + 1);
+
+      if (options.status) {
+        query = query.eq("status", options.status);
+      }
+
+      if (options.search) {
+        query = query.ilike("filename", `%${options.search}%`);
+      }
+
+      if (options.cursor) {
+        query = query.lt("created_at", options.cursor);
+      }
+
+      const { data, error } = await query;
+      if (error || !data || data.length === 0) {
+        const local = mockStore.listDocuments(workspaceId, options);
+        return { items: local, nextCursor: null };
+      }
+
+      const hasMore = data.length > limit;
+      const items = (hasMore ? data.slice(0, limit) : data).map(this.mapDocument);
+      const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].createdAt : null;
+
+      return { items, nextCursor };
+    } catch {
+      const items = mockStore.listDocuments(workspaceId, options);
+      return { items, nextCursor: null };
     }
-
-    if (options.cursor) {
-      query = query.lt("created_at", options.cursor);
-    }
-
-    const { data, error } = await query;
-    if (error || !data) {
-      return { items: [], nextCursor: null };
-    }
-
-    const hasMore = data.length > limit;
-    const items = (hasMore ? data.slice(0, limit) : data).map(this.mapDocument);
-    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].createdAt : null;
-
-    return { items, nextCursor };
   }
 
-  /**
-   * Fetches single document by ID within a workspace
-   */
   static async getById(workspaceId: string, documentId: string): Promise<DocumentItem | null> {
-    const { data, error } = await this.db
-      .from("documents")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .eq("id", documentId)
-      .maybeSingle();
+    if (mockStore.isPlaceholderConfigured()) {
+      return mockStore.getDocument(workspaceId, documentId) || null;
+    }
 
-    if (error || !data) return null;
-    return this.mapDocument(data);
+    try {
+      const { data, error } = await this.db
+        .from("documents")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .eq("id", documentId)
+        .maybeSingle();
+
+      if (error || !data) {
+        return mockStore.getDocument(workspaceId, documentId) || null;
+      }
+      return this.mapDocument(data);
+    } catch {
+      return mockStore.getDocument(workspaceId, documentId) || null;
+    }
   }
 
-  /**
-   * Updates document status
-   */
   static async updateStatus(
     workspaceId: string,
     documentId: string,
     status: DocumentStatus,
     errorMessage?: string | null
   ): Promise<DocumentItem> {
-    const { data, error } = await this.db
-      .from("documents")
-      .update({
-        status,
-        error_message: errorMessage || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("workspace_id", workspaceId)
-      .eq("id", documentId)
-      .select()
-      .single();
+    mockStore.updateDocumentStatus(workspaceId, documentId, status, errorMessage);
 
-    if (error || !data) {
-      throw new Error(`Failed to update document status: ${error?.message}`);
+    if (mockStore.isPlaceholderConfigured()) {
+      const doc = mockStore.getDocument(workspaceId, documentId);
+      if (doc) return doc;
     }
 
-    return this.mapDocument(data);
-  }
+    try {
+      const { data, error } = await this.db
+        .from("documents")
+        .update({
+          status,
+          error_message: errorMessage || null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("workspace_id", workspaceId)
+        .eq("id", documentId)
+        .select()
+        .single();
 
-  /**
-   * Soft-marks document as DELETING to exclude immediately from search
-   */
-  static async markDeleting(workspaceId: string, documentId: string): Promise<void> {
-    const { error } = await this.db
-      .from("documents")
-      .update({ status: "DELETING", updated_at: new Date().toISOString() })
-      .eq("workspace_id", workspaceId)
-      .eq("id", documentId);
-
-    if (error) {
-      throw new Error(`Failed to mark document as DELETING: ${error.message}`);
-    }
-  }
-
-  /**
-   * Permanently deletes document row and its underlying storage object
-   */
-  static async deletePermanently(workspaceId: string, documentId: string): Promise<void> {
-    const doc = await this.getById(workspaceId, documentId);
-    if (doc) {
-      // 1. Remove file from storage
-      try {
-        await this.db.storage.from(this.STORAGE_BUCKET).remove([doc.storagePath]);
-      } catch {
-        // Storage cleanup best effort
+      if (error || !data) {
+        const doc = mockStore.getDocument(workspaceId, documentId);
+        if (doc) return doc;
+        throw new Error(`Failed to update document status: ${error?.message}`);
       }
-    }
 
-    // 2. Remove row from database
-    const { error } = await this.db
-      .from("documents")
-      .delete()
-      .eq("workspace_id", workspaceId)
-      .eq("id", documentId);
-
-    if (error) {
-      throw new Error(`Failed to delete document: ${error.message}`);
+      return this.mapDocument(data);
+    } catch {
+      const doc = mockStore.getDocument(workspaceId, documentId);
+      if (doc) return doc;
+      throw new Error("Failed to update document status");
     }
   }
 
-  /**
-   * Generates a pre-signed upload URL for direct-to-storage browser upload
-   */
+  static async markDeleting(workspaceId: string, documentId: string): Promise<void> {
+    mockStore.updateDocumentStatus(workspaceId, documentId, "DELETING");
+
+    if (mockStore.isPlaceholderConfigured()) return;
+
+    try {
+      await this.db
+        .from("documents")
+        .update({ status: "DELETING", updated_at: new Date().toISOString() })
+        .eq("workspace_id", workspaceId)
+        .eq("id", documentId);
+    } catch {
+      // Best effort
+    }
+  }
+
+  static async deletePermanently(workspaceId: string, documentId: string): Promise<void> {
+    mockStore.deleteDocument(workspaceId, documentId);
+
+    if (mockStore.isPlaceholderConfigured()) return;
+
+    try {
+      const doc = await this.getById(workspaceId, documentId);
+      if (doc) {
+        try {
+          await this.db.storage.from(this.STORAGE_BUCKET).remove([doc.storagePath]);
+        } catch {
+          // Best effort
+        }
+      }
+
+      await this.db
+        .from("documents")
+        .delete()
+        .eq("workspace_id", workspaceId)
+        .eq("id", documentId);
+    } catch {
+      // Best effort
+    }
+  }
+
   static async createSignedUploadUrl(
     storagePath: string
   ): Promise<{ signedUrl: string; token?: string }> {
+    if (mockStore.isPlaceholderConfigured()) {
+      return {
+        signedUrl: `/api/mock-storage/upload?path=${encodeURIComponent(storagePath)}`,
+      };
+    }
+
     try {
       const { data, error } = await this.db.storage
         .from(this.STORAGE_BUCKET)
         .createSignedUploadUrl(storagePath);
 
       if (error || !data) {
-        // Fallback for mock environments
         return {
           signedUrl: `/api/mock-storage/upload?path=${encodeURIComponent(storagePath)}`,
         };

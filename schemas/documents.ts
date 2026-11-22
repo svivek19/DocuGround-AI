@@ -40,3 +40,4 @@ export const ListDocumentsQuerySchema = z.object({
 });
 
 export type ListDocumentsQuery = z.infer<typeof ListDocumentsQuerySchema>;
+

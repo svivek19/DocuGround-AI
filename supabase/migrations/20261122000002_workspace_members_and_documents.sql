@@ -81,3 +81,4 @@ CREATE POLICY "Admins can view workspace audit logs" ON public.audit_logs
             AND wm.role IN ('OWNER', 'ADMIN')
         )
     );
+

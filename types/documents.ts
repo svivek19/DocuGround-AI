@@ -48,3 +48,4 @@ export interface AuditLogItem {
   details: Record<string, any>;
   createdAt: string;
 }
+
