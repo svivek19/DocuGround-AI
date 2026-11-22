@@ -1,6 +1,6 @@
-# DevMind AI --- Feature-by-Feature Sprint Plan
+# DocuGround AI --- Feature-by-Feature Sprint Plan
 
-**Product:** DevMind AI --- Multi-tenant AI Engineering Knowledge
+**Product:** DocuGround AI --- Multi-tenant AI Engineering Knowledge
 Platform\
 **Stack:** Next.js App Router, TypeScript, Supabase PostgreSQL +
 pgvector + Storage, Clerk, Gemini API, Inngest, optional Upstash Redis\
@@ -812,7 +812,7 @@ answers, validated citations, conversation history and deployment.
 
 ## 12. Final release definition
 
-DevMind AI is ready for portfolio release when a new user can:
+DocuGround AI is ready for portfolio release when a new user can:
 
 1.  Register and sign in.
 2.  Create a workspace.
@@ -850,7 +850,7 @@ optional visual enhancement.**
 
 ### 13.1 Design objective
 
-DevMind AI must look and feel like a professionally designed,
+DocuGround AI must look and feel like a professionally designed,
 production-ready B2B software product created by an experienced product
 design team.
 
@@ -1059,7 +1059,7 @@ A feature is not considered complete until:
 -   [ ] Keyboard navigation and visible focus work.
 -   [ ] Text and controls have sufficient contrast.
 -   [ ] It does not introduce generic AI-template styling.
--   [ ] It is visually consistent with the rest of DevMind AI.
+-   [ ] It is visually consistent with the rest of DocuGround AI.
 -   [ ] A final design review has been completed before merging.
 
 **Mandatory instruction for Antigravity:** Treat this section as a

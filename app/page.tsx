@@ -38,9 +38,9 @@ export default function HomePage() {
         </div>
 
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
-          <a href="#preview" className="hover:text-foreground transition-colors">See It In Action</a>
+          <a href="#preview" className="hover:text-foreground transition-colors">Live Demo</a>
           <a href="#how-it-works" className="hover:text-foreground transition-colors">How It Works</a>
-          <a href="#why-docuground" className="hover:text-foreground transition-colors">Why It&apos;s Better</a>
+          <a href="#why-docuground" className="hover:text-foreground transition-colors">Why DocuGround</a>
           <a href="#features" className="hover:text-foreground transition-colors">Features</a>
           <a href="#faq" className="hover:text-foreground transition-colors">FAQ</a>
         </nav>
@@ -75,16 +75,16 @@ export default function HomePage() {
 
         <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-semibold text-primary mb-6 border border-primary/20">
           <Sparkles className="h-3.5 w-3.5" />
-          <span>Search Your Docs With Zero Guesswork</span>
+          <span>Accurate AI for Your Documentation</span>
         </div>
 
         <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.18] max-w-3xl">
-          Ask questions about your project docs.{" "}
-          <span className="text-primary">Get answers with real proof.</span>
+          Ask your project docs anything.{" "}
+          <span className="text-primary">Get instant answers you can trust.</span>
         </h1>
 
         <p className="mt-5 text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
-          Stop digging through dozens of PDFs, setup guides, and README files. Upload your team&apos;s docs and ask anything in simple English. DocuGround gives you the exact answer and links straight to the page where it found it.
+          Stop digging through dozens of PDFs, setup guides, and README files. Upload your team&apos;s docs and ask questions in plain English. DocuGround finds the exact answer with direct links to the source.
         </p>
 
         <div className="mt-8 flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
@@ -180,10 +180,10 @@ export default function HomePage() {
                   </p>
                 </div>
 
-                {/* Source Links (Real Proof) */}
+                {/* Source Links (Real Sources) */}
                 <div className="space-y-2">
                   <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Proof from your uploaded files:
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Verified in your files:
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -296,7 +296,7 @@ export default function HomePage() {
               <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 font-bold text-base mb-3 border border-emerald-500/20">
                 3
               </div>
-              <h3 className="text-sm font-semibold text-foreground mb-1.5">Get Proof With Every Answer</h3>
+              <h3 className="text-sm font-semibold text-foreground mb-1.5">Get Answers With Exact Links</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 Read a short, clear answer with clickable links to the exact paragraph and page in your original file.
               </p>
@@ -445,7 +445,7 @@ export default function HomePage() {
             Stop wasting time hunting for docs
           </h2>
           <p className="mt-3 text-sm text-muted-foreground max-w-lg leading-relaxed">
-            Give your team instant answers backed by real proof from your project files.
+            Give your team instant answers backed by direct links to your project files.
           </p>
 
           <div className="mt-6 flex flex-col sm:flex-row items-center gap-3">
