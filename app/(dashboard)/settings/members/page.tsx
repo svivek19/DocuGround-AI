@@ -29,35 +29,43 @@ export default function MembersSettingsPage() {
   }, []);
 
   useEffect(() => {
-    const saved = localStorage.getItem("active_workspace");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setActiveWorkspace(parsed);
-        fetchMembers(parsed.id);
-      } catch {
-        // Continue
-      }
-    } else {
-      fetch("/api/workspaces")
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.workspaces && data.workspaces.length > 0) {
-            const first = data.workspaces[0];
-            setActiveWorkspace(first);
-            localStorage.setItem("active_workspace", JSON.stringify(first));
-            fetchMembers(first.id);
-          } else {
-            setIsLoading(false);
+    fetch("/api/workspaces")
+      .then((res) => res.json())
+      .then((data) => {
+        const list = data.workspaces || [];
+        if (list.length > 0) {
+          let active = null;
+          const saved = localStorage.getItem("active_workspace");
+          if (saved) {
+            try {
+              const parsed = JSON.parse(saved);
+              active = list.find((w: any) => w.id === parsed.id);
+            } catch {
+              // Ignore
+            }
           }
-        })
-        .catch(() => setIsLoading(false));
-    }
+          if (!active) {
+            active = list[0];
+          }
+          setActiveWorkspace(active);
+          localStorage.setItem("active_workspace", JSON.stringify(active));
+          fetchMembers(active.id);
+        } else {
+          setActiveWorkspace(null);
+          setMembers([]);
+          localStorage.removeItem("active_workspace");
+          setIsLoading(false);
+        }
+      })
+      .catch(() => setIsLoading(false));
 
     const handleWorkspaceChanged = (e: any) => {
       if (e.detail) {
         setActiveWorkspace(e.detail);
         fetchMembers(e.detail.id);
+      } else {
+        setActiveWorkspace(null);
+        setMembers([]);
       }
     };
 

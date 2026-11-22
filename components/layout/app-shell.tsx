@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {/* Main Content Area */}
       <main className="flex-1 flex flex-col overflow-y-auto bg-background">
         <header className="h-14 border-b border-border bg-card/60 backdrop-blur-sm px-6 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
               Environment
             </span>
@@ -115,8 +115,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </div>
 
-          <div className="text-xs text-muted-foreground font-mono">
-            Workspace Security: Active & Enforced
+          <div className="flex items-center gap-4">
+            <div className="hidden sm:flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
+              <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+              <span>Workspace Security Active</span>
+            </div>
+            <div className="h-4 w-px bg-border hidden sm:block" />
+            <div className="flex items-center gap-2.5">
+              {isLoaded && user && (
+                <div className="hidden md:flex flex-col text-right">
+                  <span className="text-xs font-medium text-foreground leading-none">
+                    {user.fullName || user.username || "Developer"}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-mono mt-0.5">
+                    {user.primaryEmailAddress?.emailAddress}
+                  </span>
+                </div>
+              )}
+              <UserButton />
+            </div>
           </div>
         </header>
 

@@ -9,18 +9,38 @@ export default function WorkspaceSettingsPage() {
   const [activeWorkspace, setActiveWorkspace] = useState<any>(null);
 
   useEffect(() => {
-    const saved = localStorage.getItem("active_workspace");
-    if (saved) {
-      try {
-        setActiveWorkspace(JSON.parse(saved));
-      } catch {
-        // Continue
-      }
-    }
+    fetch("/api/workspaces")
+      .then((res) => res.json())
+      .then((data) => {
+        const list = data.workspaces || [];
+        if (list.length > 0) {
+          let active = null;
+          const saved = localStorage.getItem("active_workspace");
+          if (saved) {
+            try {
+              const parsed = JSON.parse(saved);
+              active = list.find((w: any) => w.id === parsed.id);
+            } catch {
+              // Ignore
+            }
+          }
+          if (!active) {
+            active = list[0];
+          }
+          setActiveWorkspace(active);
+          localStorage.setItem("active_workspace", JSON.stringify(active));
+        } else {
+          setActiveWorkspace(null);
+          localStorage.removeItem("active_workspace");
+        }
+      })
+      .catch(() => {});
 
     const handleWorkspaceChanged = (e: any) => {
       if (e.detail) {
         setActiveWorkspace(e.detail);
+      } else {
+        setActiveWorkspace(null);
       }
     };
 

@@ -1,0 +1,44 @@
+==============================================================================
+DOCUGROUND AI - ON-CALL INCIDENT RESPONSE RUNBOOK
+Version: 1.4 | Target: Production Core Platform
+==============================================================================
+
+1. SEVERITY DEFINITIONS
+------------------------------------------------------------------------------
+SEV-1 (Critical Outage):
+- Entire application is unreachable or returning HTTP 5xx on > 10% of requests.
+- Customer tenant isolation breach or security incident.
+- Action: Escalate immediately to Primary On-Call and Incident Commander.
+
+SEV-2 (Degraded Performance):
+- Document processing queue latency > 15 minutes.
+- Vector search latency > 2,000ms.
+- Action: Acknowledge alert within 15 minutes on PagerDuty.
+
+2. DATABASE CONNECTION POOL EXHAUSTION
+------------------------------------------------------------------------------
+Symptoms:
+- Error: "remaining connection slots are reserved for non-replication superuser connections"
+- Health check returns HTTP 503 on /api/health.
+
+Mitigation Steps:
+1. Verify active connection count:
+   SELECT count(*) FROM pg_stat_activity WHERE state = 'active';
+
+2. Identify long-running idle in transaction queries:
+   SELECT pid, now() - query_start AS duration, query 
+   FROM pg_stat_activity 
+   WHERE state = 'idle in transaction' AND now() - query_start > interval '5 minutes';
+
+3. Terminate stuck connection:
+   SELECT pg_terminate_backend(pid);
+
+4. If pooler is overwhelmed, restart connection pool proxy:
+   docker restart supabase-pooler
+
+3. ON-CALL CONTACT MATRIX
+------------------------------------------------------------------------------
+Primary Infra On-Call: infra-oncall@docuground.local | Slack: #infra-incidents
+Security Incident Team: security-ops@docuground.local
+==============================================================================
+

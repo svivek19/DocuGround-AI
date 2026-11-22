@@ -29,37 +29,43 @@ export default function DocumentsPage() {
   }, []);
 
   useEffect(() => {
-    // 1. Read stored active workspace from localStorage
-    const saved = localStorage.getItem("active_workspace");
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setActiveWorkspace(parsed);
-        fetchDocuments(parsed.id);
-      } catch {
-        // Continue
-      }
-    } else {
-      // Fallback fetch workspaces
-      fetch("/api/workspaces")
-        .then((res) => res.json())
-        .then((data) => {
-          if (data.workspaces && data.workspaces.length > 0) {
-            const first = data.workspaces[0];
-            setActiveWorkspace(first);
-            localStorage.setItem("active_workspace", JSON.stringify(first));
-            fetchDocuments(first.id);
-          } else {
-            setIsLoading(false);
+    fetch("/api/workspaces")
+      .then((res) => res.json())
+      .then((data) => {
+        const list = data.workspaces || [];
+        if (list.length > 0) {
+          let active = null;
+          const saved = localStorage.getItem("active_workspace");
+          if (saved) {
+            try {
+              const parsed = JSON.parse(saved);
+              active = list.find((w: any) => w.id === parsed.id);
+            } catch {
+              // Ignore
+            }
           }
-        })
-        .catch(() => setIsLoading(false));
-    }
+          if (!active) {
+            active = list[0];
+          }
+          setActiveWorkspace(active);
+          localStorage.setItem("active_workspace", JSON.stringify(active));
+          fetchDocuments(active.id);
+        } else {
+          setActiveWorkspace(null);
+          setDocuments([]);
+          localStorage.removeItem("active_workspace");
+          setIsLoading(false);
+        }
+      })
+      .catch(() => setIsLoading(false));
 
     const handleWorkspaceChanged = (e: any) => {
       if (e.detail) {
         setActiveWorkspace(e.detail);
         fetchDocuments(e.detail.id);
+      } else {
+        setActiveWorkspace(null);
+        setDocuments([]);
       }
     };
 

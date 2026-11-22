@@ -156,14 +156,14 @@ cannot access another user's workspace.
 
 ### Sprint 1 exit checklist
 
--   [ ] Next.js project and CI checks
--   [ ] Clerk authentication
--   [ ] User synchronization
--   [ ] Workspace and membership schema
--   [ ] Workspace creation/list APIs
--   [ ] RBAC helpers
--   [ ] Tenant isolation tests
--   [ ] README local setup
+-   [x] Next.js project and CI checks
+-   [x] Clerk authentication
+-   [x] User synchronization
+-   [x] Workspace and membership schema
+-   [x] Workspace creation/list APIs
+-   [x] RBAC helpers
+-   [x] Tenant isolation tests
+-   [x] README local setup
 
 ------------------------------------------------------------------------
 
@@ -252,13 +252,13 @@ sees it in the document library.
 
 ### Sprint 2 exit checklist
 
--   [ ] Member management and role changes
--   [ ] Documents schema and private bucket
--   [ ] Secure direct upload
--   [ ] Upload validation and checksum
--   [ ] Document listing/detail UI
--   [ ] Delete and cleanup workflow
--   [ ] Audit events for administrative actions
+-   [x] Member management and role changes
+-   [x] Documents schema and private bucket
+-   [x] Secure direct upload
+-   [x] Upload validation and checksum
+-   [x] Document listing/detail UI
+-   [x] Delete and cleanup workflow
+-   [x] Audit events for administrative actions
 
 ------------------------------------------------------------------------
 

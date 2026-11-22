@@ -20,14 +20,36 @@ export function WorkspaceSwitcher() {
         const res = await fetch("/api/workspaces");
         if (res.ok) {
           const data = await res.json();
-          setWorkspaces(data.workspaces || []);
-          if (data.workspaces && data.workspaces.length > 0) {
+          const list: WorkspaceWithRole[] = data.workspaces || [];
+          setWorkspaces(list);
+
+          if (list.length > 0) {
             const savedId = localStorage.getItem("docuground_current_workspace_id");
-            const active =
-              data.workspaces.find((w: WorkspaceWithRole) => w.id === savedId) ||
-              data.workspaces[0];
+            let active = list.find((w) => w.id === savedId);
+
+            if (!active) {
+              try {
+                const savedObj = JSON.parse(localStorage.getItem("active_workspace") || "{}");
+                active = list.find((w) => w.id === savedObj.id);
+              } catch {
+                // Ignore parse error
+              }
+            }
+
+            // Fallback to first valid workspace if stale/missing
+            if (!active) {
+              active = list[0];
+            }
+
             setCurrentWorkspace(active);
             localStorage.setItem("docuground_current_workspace_id", active.id);
+            localStorage.setItem("active_workspace", JSON.stringify(active));
+            window.dispatchEvent(new CustomEvent("workspace-changed", { detail: active }));
+          } else {
+            setCurrentWorkspace(null);
+            localStorage.removeItem("docuground_current_workspace_id");
+            localStorage.removeItem("active_workspace");
+            window.dispatchEvent(new CustomEvent("workspace-changed", { detail: null }));
           }
         }
       } catch (err) {
@@ -42,6 +64,7 @@ export function WorkspaceSwitcher() {
   const handleSelect = (ws: WorkspaceWithRole) => {
     setCurrentWorkspace(ws);
     localStorage.setItem("docuground_current_workspace_id", ws.id);
+    localStorage.setItem("active_workspace", JSON.stringify(ws));
     setIsOpen(false);
     window.dispatchEvent(new CustomEvent("workspace-changed", { detail: ws }));
   };

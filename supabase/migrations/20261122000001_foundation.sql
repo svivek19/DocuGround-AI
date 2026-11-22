@@ -103,14 +103,15 @@ CREATE POLICY "Members can view their workspaces" ON public.workspaces
         )
     );
 
--- Workspace Members: members can view colleagues in their workspaces
-CREATE POLICY "Members can view membership within same workspace" ON public.workspace_members
+-- Workspace Members: users can view their own membership
+CREATE POLICY "Users can view their own membership" ON public.workspace_members
     FOR SELECT USING (
-        EXISTS (
-            SELECT 1 FROM public.workspace_members self_wm
-            JOIN public.users u ON u.id = self_wm.user_id
-            WHERE self_wm.workspace_id = workspace_members.workspace_id
-              AND u.clerk_user_id = auth.jwt() ->> 'sub'
-        )
+        user_id IN (SELECT id FROM public.users WHERE clerk_user_id = auth.jwt() ->> 'sub')
     );
+
+-- Permissions: grant access to schema and tables
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
 

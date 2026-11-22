@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useUser, UserButton } from "@clerk/nextjs";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, Database, KeyRound, Server, ArrowRight } from "lucide-react";
+import { ShieldCheck, Database, KeyRound, Server, ArrowRight, UserCircle2 } from "lucide-react";
 import Link from "next/link";
 
 export default function DashboardPage() {
+  const { user, isLoaded } = useUser();
   const [activeWorkspace, setActiveWorkspace] = useState<any>(null);
 
   useEffect(() => {
@@ -23,13 +25,41 @@ export default function DashboardPage() {
 
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          Workspace Overview
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Tenant-isolated engineering workspace with database-enforced RBAC and cryptographic session verification.
-        </p>
+      {/* Welcome & User Profile Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-xl border border-border bg-card/60 shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <div className="relative">
+            <UserButton />
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <h1 className="text-xl font-bold tracking-tight text-foreground">
+                {isLoaded && user?.firstName
+                  ? `Welcome, ${user.firstName}!`
+                  : "Workspace Overview"}
+              </h1>
+              {activeWorkspace && (
+                <Badge variant="outline" className="text-[10px] font-mono px-2">
+                  {activeWorkspace.currentUserRole || "MEMBER"}
+                </Badge>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {isLoaded && user?.primaryEmailAddress?.emailAddress
+                ? user.primaryEmailAddress.emailAddress
+                : "Tenant-isolated engineering workspace with database-enforced RBAC"}
+            </p>
+          </div>
+        </div>
+
+        {activeWorkspace && (
+          <div className="flex items-center gap-2 self-start sm:self-auto">
+            <span className="text-xs text-muted-foreground">Active:</span>
+            <Badge variant="secondary" className="font-medium text-xs">
+              {activeWorkspace.name}
+            </Badge>
+          </div>
+        )}
       </div>
 
       {/* Status Cards */}

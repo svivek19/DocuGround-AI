@@ -1,6 +1,5 @@
 import { getServiceRoleClient } from "@/lib/supabase/client";
 import { DocumentItem, DocumentStatus } from "@/types/documents";
-import { mockStore } from "@/lib/supabase/mock-store";
 
 export class DocumentRepository {
   private static get db() {
@@ -20,50 +19,26 @@ export class DocumentRepository {
       checksum?: string;
     }
   ): Promise<DocumentItem> {
-    const newDoc: DocumentItem = {
-      id: crypto.randomUUID(),
-      workspaceId,
-      uploadedBy,
-      filename: data.filename,
-      storagePath: data.storagePath,
-      mimeType: data.mimeType,
-      fileSize: data.fileSize,
-      checksum: data.checksum || null,
-      status: "UPLOADED",
-      errorMessage: null,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    };
+    const { data: doc, error } = await this.db
+      .from("documents")
+      .insert({
+        workspace_id: workspaceId,
+        uploaded_by: uploadedBy,
+        filename: data.filename,
+        storage_path: data.storagePath,
+        mime_type: data.mimeType,
+        file_size: data.fileSize,
+        checksum: data.checksum || null,
+        status: "UPLOADED",
+      })
+      .select()
+      .single();
 
-    if (mockStore.isPlaceholderConfigured()) {
-      return mockStore.createDocument(newDoc);
+    if (error || !doc) {
+      throw new Error(`Failed to create document record in Supabase: ${error?.message}`);
     }
 
-    try {
-      const { data: doc, error } = await this.db
-        .from("documents")
-        .insert({
-          id: newDoc.id,
-          workspace_id: workspaceId,
-          uploaded_by: uploadedBy,
-          filename: data.filename,
-          storage_path: data.storagePath,
-          mime_type: data.mimeType,
-          file_size: data.fileSize,
-          checksum: data.checksum || null,
-          status: "UPLOADED",
-        })
-        .select()
-        .single();
-
-      if (error || !doc) {
-        return mockStore.createDocument(newDoc);
-      }
-
-      return this.mapDocument(doc);
-    } catch {
-      return mockStore.createDocument(newDoc);
-    }
+    return this.mapDocument(doc);
   }
 
   static async listDocuments(
@@ -75,70 +50,49 @@ export class DocumentRepository {
       search?: string;
     } = {}
   ): Promise<{ items: DocumentItem[]; nextCursor: string | null }> {
-    if (mockStore.isPlaceholderConfigured()) {
-      const items = mockStore.listDocuments(workspaceId, options);
-      return { items, nextCursor: null };
+    const limit = options.limit || 20;
+    let query = this.db
+      .from("documents")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .neq("status", "DELETING")
+      .order("created_at", { ascending: false })
+      .limit(limit + 1);
+
+    if (options.status) {
+      query = query.eq("status", options.status);
     }
 
-    try {
-      const limit = options.limit || 20;
-      let query = this.db
-        .from("documents")
-        .select("*")
-        .eq("workspace_id", workspaceId)
-        .neq("status", "DELETING")
-        .order("created_at", { ascending: false })
-        .limit(limit + 1);
-
-      if (options.status) {
-        query = query.eq("status", options.status);
-      }
-
-      if (options.search) {
-        query = query.ilike("filename", `%${options.search}%`);
-      }
-
-      if (options.cursor) {
-        query = query.lt("created_at", options.cursor);
-      }
-
-      const { data, error } = await query;
-      if (error || !data || data.length === 0) {
-        const local = mockStore.listDocuments(workspaceId, options);
-        return { items: local, nextCursor: null };
-      }
-
-      const hasMore = data.length > limit;
-      const items = (hasMore ? data.slice(0, limit) : data).map(this.mapDocument);
-      const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].createdAt : null;
-
-      return { items, nextCursor };
-    } catch {
-      const items = mockStore.listDocuments(workspaceId, options);
-      return { items, nextCursor: null };
+    if (options.search) {
+      query = query.ilike("filename", `%${options.search}%`);
     }
+
+    if (options.cursor) {
+      query = query.lt("created_at", options.cursor);
+    }
+
+    const { data, error } = await query;
+    if (error || !data) {
+      return { items: [], nextCursor: null };
+    }
+
+    const hasMore = data.length > limit;
+    const items = (hasMore ? data.slice(0, limit) : data).map(this.mapDocument);
+    const nextCursor = hasMore && items.length > 0 ? items[items.length - 1].createdAt : null;
+
+    return { items, nextCursor };
   }
 
   static async getById(workspaceId: string, documentId: string): Promise<DocumentItem | null> {
-    if (mockStore.isPlaceholderConfigured()) {
-      return mockStore.getDocument(workspaceId, documentId) || null;
-    }
+    const { data, error } = await this.db
+      .from("documents")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .eq("id", documentId)
+      .maybeSingle();
 
-    try {
-      const { data, error } = await this.db
-        .from("documents")
-        .select("*")
-        .eq("workspace_id", workspaceId)
-        .eq("id", documentId)
-        .maybeSingle();
-
-      if (error || !data) {
-        return mockStore.getDocument(workspaceId, documentId) || null;
-      }
-      return this.mapDocument(data);
-    } catch {
-      return mockStore.getDocument(workspaceId, documentId) || null;
-    }
+    if (error || !data) return null;
+    return this.mapDocument(data);
   }
 
   static async updateStatus(
@@ -147,90 +101,61 @@ export class DocumentRepository {
     status: DocumentStatus,
     errorMessage?: string | null
   ): Promise<DocumentItem> {
-    mockStore.updateDocumentStatus(workspaceId, documentId, status, errorMessage);
+    const { data, error } = await this.db
+      .from("documents")
+      .update({
+        status,
+        error_message: errorMessage || null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("workspace_id", workspaceId)
+      .eq("id", documentId)
+      .select()
+      .single();
 
-    if (mockStore.isPlaceholderConfigured()) {
-      const doc = mockStore.getDocument(workspaceId, documentId);
-      if (doc) return doc;
+    if (error || !data) {
+      throw new Error(`Failed to update document status: ${error?.message}`);
     }
 
-    try {
-      const { data, error } = await this.db
-        .from("documents")
-        .update({
-          status,
-          error_message: errorMessage || null,
-          updated_at: new Date().toISOString(),
-        })
-        .eq("workspace_id", workspaceId)
-        .eq("id", documentId)
-        .select()
-        .single();
-
-      if (error || !data) {
-        const doc = mockStore.getDocument(workspaceId, documentId);
-        if (doc) return doc;
-        throw new Error(`Failed to update document status: ${error?.message}`);
-      }
-
-      return this.mapDocument(data);
-    } catch {
-      const doc = mockStore.getDocument(workspaceId, documentId);
-      if (doc) return doc;
-      throw new Error("Failed to update document status");
-    }
+    return this.mapDocument(data);
   }
 
   static async markDeleting(workspaceId: string, documentId: string): Promise<void> {
-    mockStore.updateDocumentStatus(workspaceId, documentId, "DELETING");
+    const { error } = await this.db
+      .from("documents")
+      .update({ status: "DELETING", updated_at: new Date().toISOString() })
+      .eq("workspace_id", workspaceId)
+      .eq("id", documentId);
 
-    if (mockStore.isPlaceholderConfigured()) return;
-
-    try {
-      await this.db
-        .from("documents")
-        .update({ status: "DELETING", updated_at: new Date().toISOString() })
-        .eq("workspace_id", workspaceId)
-        .eq("id", documentId);
-    } catch {
-      // Best effort
+    if (error) {
+      throw new Error(`Failed to mark document as DELETING: ${error.message}`);
     }
   }
 
   static async deletePermanently(workspaceId: string, documentId: string): Promise<void> {
-    mockStore.deleteDocument(workspaceId, documentId);
-
-    if (mockStore.isPlaceholderConfigured()) return;
-
-    try {
-      const doc = await this.getById(workspaceId, documentId);
-      if (doc) {
-        try {
-          await this.db.storage.from(this.STORAGE_BUCKET).remove([doc.storagePath]);
-        } catch {
-          // Best effort
-        }
+    const doc = await this.getById(workspaceId, documentId);
+    if (doc) {
+      try {
+        await this.db.storage.from(this.STORAGE_BUCKET).remove([doc.storagePath]);
+      } catch {
+        // Storage best effort
       }
+    }
 
-      await this.db
-        .from("documents")
-        .delete()
-        .eq("workspace_id", workspaceId)
-        .eq("id", documentId);
-    } catch {
-      // Best effort
+    const { error } = await this.db
+      .from("documents")
+      .delete()
+      .eq("workspace_id", workspaceId)
+      .eq("id", documentId);
+
+    if (error) {
+      throw new Error(`Failed to delete document from Supabase: ${error.message}`);
     }
   }
 
   static async createSignedUploadUrl(
     storagePath: string
   ): Promise<{ signedUrl: string; token?: string }> {
-    if (mockStore.isPlaceholderConfigured()) {
-      return {
-        signedUrl: `/api/mock-storage/upload?path=${encodeURIComponent(storagePath)}`,
-      };
-    }
-
     try {
       const { data, error } = await this.db.storage
         .from(this.STORAGE_BUCKET)
