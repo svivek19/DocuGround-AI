@@ -17,6 +17,8 @@ import {
   HelpCircle,
   Lock,
   ChevronRight,
+  FolderKanban,
+  Users,
 } from "lucide-react";
 import { Show, SignInButton, SignUpButton, UserButton } from "@clerk/nextjs";
 import { Suspense } from "react";
@@ -24,7 +26,7 @@ import { Suspense } from "react";
 export default function HomePage() {
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
-      {/* Sticky Header */}
+      {/* Top Navbar */}
       <header className="h-16 border-b border-border flex items-center justify-between px-6 sm:px-12 bg-card/80 backdrop-blur-md sticky top-0 z-50">
         <div className="flex items-center gap-3">
           <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-base shadow-sm">
@@ -36,8 +38,9 @@ export default function HomePage() {
         </div>
 
         <nav className="hidden md:flex items-center gap-8 text-sm font-medium text-muted-foreground">
-          <a href="#preview" className="hover:text-foreground transition-colors">Product</a>
+          <a href="#preview" className="hover:text-foreground transition-colors">See It In Action</a>
           <a href="#how-it-works" className="hover:text-foreground transition-colors">How It Works</a>
+          <a href="#why-docuground" className="hover:text-foreground transition-colors">Why It&apos;s Better</a>
           <a href="#features" className="hover:text-foreground transition-colors">Features</a>
           <a href="#faq" className="hover:text-foreground transition-colors">FAQ</a>
         </nav>
@@ -49,7 +52,7 @@ export default function HomePage() {
                 <Button variant="ghost" size="sm">Sign In</Button>
               </SignInButton>
               <SignUpButton mode="modal">
-                <Button size="sm" className="font-medium">Get Started</Button>
+                <Button size="sm" className="font-medium">Get Started Free</Button>
               </SignUpButton>
             </Show>
             <Show when="signed-in">
@@ -66,22 +69,22 @@ export default function HomePage() {
       </header>
 
       {/* Hero Section */}
-      <section className="relative overflow-hidden pt-20 pb-16 px-6 sm:px-12 text-center max-w-5xl mx-auto flex flex-col items-center">
-        {/* Subtle background glow */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-primary/10 blur-[120px] rounded-full -z-10 pointer-events-none" />
+      <section className="relative overflow-hidden pt-16 pb-16 px-6 sm:px-12 text-center max-w-4xl mx-auto flex flex-col items-center">
+        {/* Soft Background Glow */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[250px] bg-primary/10 blur-[100px] rounded-full -z-10 pointer-events-none" />
 
         <div className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-3.5 py-1 text-xs font-semibold text-primary mb-6 border border-primary/20">
           <Sparkles className="h-3.5 w-3.5" />
-          <span>Next-Generation Knowledge Grounding</span>
+          <span>Search Your Docs With Zero Guesswork</span>
         </div>
 
-        <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-foreground leading-[1.15] max-w-3xl">
-          Turn complex docs into{" "}
-          <span className="text-primary bg-clip-text">instant, verifiable answers</span>
+        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-foreground leading-[1.18] max-w-3xl">
+          Ask questions about your project docs.{" "}
+          <span className="text-primary">Get answers with real proof.</span>
         </h1>
 
-        <p className="mt-6 text-lg sm:text-xl text-muted-foreground max-w-2xl leading-relaxed">
-          DocuGround connects your engineering specs, architecture guides, and team documents to private AI. Every single answer links directly to verified source citations—zero hallucinations, zero guesswork.
+        <p className="mt-5 text-base sm:text-lg text-muted-foreground max-w-2xl leading-relaxed">
+          Stop digging through dozens of PDFs, setup guides, and README files. Upload your team&apos;s docs and ask anything in simple English. DocuGround gives you the exact answer and links straight to the page where it found it.
         </p>
 
         <div className="mt-8 flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
@@ -96,119 +99,115 @@ export default function HomePage() {
             <Show when="signed-out">
               <SignUpButton mode="modal">
                 <Button size="lg" className="w-full sm:w-auto font-medium gap-2 shadow-sm">
-                  Start Grounding Documents <ArrowRight className="h-4 w-4" />
+                  Try It Free <ArrowRight className="h-4 w-4" />
                 </Button>
               </SignUpButton>
               <SignInButton mode="modal">
                 <Button variant="outline" size="lg" className="w-full sm:w-auto">
-                  Sign In to Workspace
+                  Sign In
                 </Button>
               </SignInButton>
             </Show>
           </Suspense>
         </div>
 
-        <div className="mt-6 flex items-center gap-6 text-xs text-muted-foreground">
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Free to get started
+        <div className="mt-6 flex flex-wrap justify-center items-center gap-4 sm:gap-6 text-xs text-muted-foreground">
+          <span className="flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Links to exact source pages
           </span>
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" /> 100% private & isolated
+          <span className="flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Never makes up fake answers
           </span>
-          <span className="flex items-center gap-1.5">
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" /> Clickable source citations
+          <span className="flex items-center gap-1.5 font-medium">
+            <CheckCircle2 className="h-4 w-4 text-emerald-500" /> 100% private to your team
           </span>
         </div>
       </section>
 
-      {/* Visual Product Mockup Preview */}
-      <section id="preview" className="px-6 sm:px-12 pb-20 max-w-5xl mx-auto w-full">
-        <div className="rounded-xl border border-border bg-card shadow-2xl overflow-hidden">
+      {/* Product In Action (Realistic, Simple Example) */}
+      <section id="preview" className="px-6 sm:px-12 pb-20 max-w-4xl mx-auto w-full">
+        <div className="rounded-xl border border-border bg-card shadow-xl overflow-hidden">
           {/* Mock Window Header */}
           <div className="h-10 border-b border-border bg-muted/40 px-4 flex items-center justify-between text-xs text-muted-foreground">
             <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-red-400/80" />
-              <div className="w-3 h-3 rounded-full bg-amber-400/80" />
-              <div className="w-3 h-3 rounded-full bg-emerald-400/80" />
-              <span className="ml-2 font-mono text-[11px] text-muted-foreground/80">workspace: core-platform / search</span>
+              <div className="w-2.5 h-2.5 rounded-full bg-red-400" />
+              <div className="w-2.5 h-2.5 rounded-full bg-amber-400" />
+              <div className="w-2.5 h-2.5 rounded-full bg-emerald-400" />
+              <span className="ml-2 font-mono text-[11px] text-muted-foreground">workspace: backend-team</span>
             </div>
             <div className="flex items-center gap-2">
-              <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-50 border-emerald-200">
-                ● 14 Documents Grounded
+              <Badge variant="outline" className="text-[10px] text-emerald-600 bg-emerald-50 border-emerald-200">
+                ● 8 Docs Ready
               </Badge>
             </div>
           </div>
 
-          {/* Mock Body */}
-          <div className="p-6 sm:p-8 space-y-6">
-            {/* User Query */}
+          {/* Chat Preview Area */}
+          <div className="p-5 sm:p-7 space-y-5">
+            {/* User Question */}
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                 YOU
               </div>
-              <div className="bg-muted/50 rounded-lg p-3.5 text-sm font-medium border border-border/60 max-w-2xl text-foreground">
-                What is our failover policy when primary database replication lag exceeds 500ms?
+              <div className="bg-muted/60 rounded-lg p-3 text-sm font-medium text-foreground max-w-xl">
+                How do I set up the database and run tests on my local computer?
               </div>
             </div>
 
-            {/* AI Synthesized Response */}
+            {/* AI Response */}
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 shadow-sm">
                 AI
               </div>
-              <div className="space-y-4 max-w-3xl">
-                <div className="bg-card rounded-lg p-4 text-sm text-foreground border border-border shadow-sm space-y-3 leading-relaxed">
-                  <div className="flex items-center justify-between border-b border-border/60 pb-2">
-                    <span className="text-xs font-semibold text-primary flex items-center gap-1.5">
-                      <Sparkles className="h-3.5 w-3.5" /> Grounded Synthesis
-                    </span>
-                    <Badge variant="outline" className="text-[10px] font-mono text-emerald-600 border-emerald-200 bg-emerald-50/50">
-                      99.4% Match Confidence
-                    </Badge>
-                  </div>
-                  <p>
-                    When replication lag exceeds <strong>500ms</strong>, the connection proxy automatically switches read routing:
+              <div className="space-y-3.5 max-w-2xl">
+                <div className="bg-card rounded-lg p-4 text-sm text-foreground border border-border shadow-sm space-y-2.5 leading-relaxed">
+                  <p className="font-medium text-foreground">
+                    To set up your database and run tests locally, follow these 3 steps:
                   </p>
-                  <ul className="list-disc pl-5 space-y-1 text-sm text-foreground/90">
+                  <ol className="list-decimal pl-5 space-y-1.5 text-xs sm:text-sm text-foreground/90">
                     <li>
-                      Analytical and non-critical queries are diverted to the <strong>secondary read replica pool</strong>.
+                      <strong>Install dependencies:</strong> Run <code className="bg-muted px-1.5 py-0.5 rounded text-primary font-mono text-xs">npm install</code>.
                     </li>
                     <li>
-                      Write-dependent reads bypass replicas and route straight to the <strong>primary database</strong> to prevent dirty reads.
+                      <strong>Create your tables:</strong> Run <code className="bg-muted px-1.5 py-0.5 rounded text-primary font-mono text-xs">npm run db:migrate</code> to apply the latest database setup.
                     </li>
                     <li>
-                      An automated telemetry alert fires to the <code>#infra-oncall</code> Slack channel with cluster health diagnostics.
+                      <strong>Run automated tests:</strong> Run <code className="bg-muted px-1.5 py-0.5 rounded text-primary font-mono text-xs">npm test</code> to make sure everything passes.
                     </li>
-                  </ul>
+                  </ol>
+                  <p className="text-xs text-muted-foreground border-t border-border pt-2">
+                    💡 Tip: Make sure your <code className="font-mono">.env.local</code> file has your local database password filled in.
+                  </p>
                 </div>
 
-                {/* Grounded Citation Cards */}
+                {/* Source Links (Real Proof) */}
                 <div className="space-y-2">
-                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-primary" /> Verified Source Citations
+                  <div className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5">
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Proof from your uploaded files:
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div className="rounded-lg border border-border bg-muted/20 p-3 hover:bg-muted/40 transition-colors">
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div className="rounded-md border border-border bg-muted/30 p-2.5 hover:bg-muted/50 transition-colors">
                       <div className="flex items-center justify-between text-xs font-medium text-foreground">
                         <span className="flex items-center gap-1.5 text-primary">
-                          <FileText className="h-3.5 w-3.5" /> system-architecture-v2.pdf
+                          <FileText className="h-3.5 w-3.5" /> README.md
                         </span>
-                        <Badge variant="secondary" className="text-[10px] font-mono">Page 42 § 4.1</Badge>
+                        <Badge variant="secondary" className="text-[10px] font-mono">Line 18</Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2 italic">
-                        &quot;Replication lag &gt; 500ms initiates connection proxy divert to secondary pool...&quot;
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-1 italic">
+                        &quot;Run npm run db:migrate to initialize local tables...&quot;
                       </p>
                     </div>
 
-                    <div className="rounded-lg border border-border bg-muted/20 p-3 hover:bg-muted/40 transition-colors">
+                    <div className="rounded-md border border-border bg-muted/30 p-2.5 hover:bg-muted/50 transition-colors">
                       <div className="flex items-center justify-between text-xs font-medium text-foreground">
                         <span className="flex items-center gap-1.5 text-primary">
-                          <FileCode className="h-3.5 w-3.5" /> runbook-incident-failover.md
+                          <FileCode className="h-3.5 w-3.5" /> docs/onboarding-guide.pdf
                         </span>
-                        <Badge variant="secondary" className="text-[10px] font-mono">Lines 88-104</Badge>
+                        <Badge variant="secondary" className="text-[10px] font-mono">Page 4</Badge>
                       </div>
-                      <p className="text-xs text-muted-foreground mt-1 line-clamp-2 italic">
-                        &quot;Telemetry alert dispatch criteria for cluster lag thresholds and channel notification...&quot;
+                      <p className="text-xs text-muted-foreground mt-1 line-clamp-1 italic">
+                        &quot;Testing instructions and required environment variables...&quot;
                       </p>
                     </div>
                   </div>
@@ -219,220 +218,220 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* The Problem vs Solution (Why DocuGround) */}
-      <section className="py-16 border-t border-border bg-muted/20">
-        <div className="max-w-5xl mx-auto px-6 sm:px-12">
-          <div className="text-center max-w-2xl mx-auto mb-12">
+      {/* Why It's Better (Problem vs Solution) */}
+      <section id="why-docuground" className="py-16 border-t border-border bg-muted/20">
+        <div className="max-w-4xl mx-auto px-6 sm:px-12">
+          <div className="text-center max-w-xl mx-auto mb-12">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Built for engineering teams who need accurate answers
+              Why not just use ChatGPT or Ctrl+F?
             </h2>
-            <p className="mt-3 text-sm text-muted-foreground">
-              General-purpose chatbots make things up. Ctrl+F misses context. DocuGround gives you the best of both worlds: natural language speed with 100% verifiable accuracy.
+            <p className="mt-2 text-sm text-muted-foreground">
+              Here is why regular search and generic chatbots slow teams down.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">Old Way</div>
+              <h3 className="font-semibold text-sm text-foreground mb-2">Ctrl + F (Keyword Search)</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                You have to know the exact word. If you search for &quot;login&quot; but the doc author wrote &quot;sign in&quot;, you get zero results and have to read every single page manually.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-5 shadow-sm">
+              <div className="text-xs font-bold uppercase tracking-wider text-destructive mb-1">Generic AI</div>
+              <h3 className="font-semibold text-sm text-foreground mb-2">Makes Things Up</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                When normal AI doesn&apos;t know the answer, it invents commands and settings that sound real. You end up wasting hours debugging code that doesn&apos;t exist.
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-primary/30 bg-primary/5 p-5 shadow-sm ring-1 ring-primary/20">
+              <div className="text-xs font-bold uppercase tracking-wider text-primary mb-1">DocuGround AI</div>
+              <h3 className="font-semibold text-sm text-foreground mb-2">100% Real Answers</h3>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                Every answer comes only from your uploaded files. If the answer isn&apos;t in your docs, it tells you honestly—with direct links to check the real source.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works (3 Steps) */}
+      <section id="how-it-works" className="py-16 border-t border-border">
+        <div className="max-w-4xl mx-auto px-6 sm:px-12">
+          <div className="text-center max-w-xl mx-auto mb-12">
+            <Badge variant="outline" className="mb-2 text-primary border-primary/20">3 Simple Steps</Badge>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+              How it works
+            </h2>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Get started in less than two minutes.
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-2">Traditional Search</div>
-              <h3 className="font-semibold text-base text-foreground mb-2">Ctrl+F & Keyword Search</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Requires knowing the exact keyword. Misses conceptual matches, synonym queries, and forces engineers to manually read 100-page documents to find one sentence.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-6 shadow-sm">
-              <div className="text-xs font-bold uppercase tracking-wider text-destructive mb-2">Generic AI Chatbots</div>
-              <h3 className="font-semibold text-base text-foreground mb-2">Hallucinations & Leaks</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Invents plausible-sounding answers that are dangerously incorrect. Offers no page citations, cannot be audited, and risks leaking proprietary company IP to public models.
-              </p>
-            </div>
-
-            <div className="rounded-xl border border-primary/30 bg-primary/5 p-6 shadow-sm ring-1 ring-primary/20">
-              <div className="text-xs font-bold uppercase tracking-wider text-primary mb-2">DocuGround AI</div>
-              <h3 className="font-semibold text-base text-foreground mb-2">Verifiable Document Grounding</h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Every sentence is synthesized directly from your verified docs. Click any citation to review the source text. Strict tenant isolation keeps your data private.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* How It Works */}
-      <section id="how-it-works" className="py-20 border-t border-border">
-        <div className="max-w-5xl mx-auto px-6 sm:px-12">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <Badge variant="outline" className="mb-3 text-primary border-primary/20">Three Simple Steps</Badge>
-            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              How DocuGround works
-            </h2>
-            <p className="mt-3 text-sm text-muted-foreground">
-              From raw documentation to verifiable answers in seconds.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="relative flex flex-col items-start">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary font-bold text-lg mb-4 border border-primary/20">
+            <div className="flex flex-col items-start bg-card border border-border rounded-xl p-5 shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-base mb-3 border border-primary/20">
                 1
               </div>
-              <h3 className="text-base font-semibold text-foreground mb-2">Upload Your Knowledge</h3>
+              <h3 className="text-sm font-semibold text-foreground mb-1.5">Drop In Your Files</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Upload PDFs, Markdown files, API specs, and runbooks directly into your private workspace with secure direct storage.
+                Upload your project PDFs, README guides, architecture notes, or API documentation into your workspace.
               </p>
             </div>
 
-            <div className="relative flex flex-col items-start">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-500/10 text-purple-600 font-bold text-lg mb-4 border border-purple-500/20">
+            <div className="flex flex-col items-start bg-card border border-border rounded-xl p-5 shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary font-bold text-base mb-3 border border-primary/20">
                 2
               </div>
-              <h3 className="text-base font-semibold text-foreground mb-2">Hybrid Semantic Indexing</h3>
+              <h3 className="text-sm font-semibold text-foreground mb-1.5">Ask in Plain English</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                DocuGround chunks documents and generates vector embeddings, enabling instant sub-second retrieval across thousands of pages.
+                Ask your question just like you were texting a teammate on Slack: &quot;Where is the token stored?&quot; or &quot;How do I run tests?&quot;
               </p>
             </div>
 
-            <div className="relative flex flex-col items-start">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600 font-bold text-lg mb-4 border border-emerald-500/20">
+            <div className="flex flex-col items-start bg-card border border-border rounded-xl p-5 shadow-sm">
+              <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-600 font-bold text-base mb-3 border border-emerald-500/20">
                 3
               </div>
-              <h3 className="text-base font-semibold text-foreground mb-2">Grounded Answer & Citations</h3>
+              <h3 className="text-sm font-semibold text-foreground mb-1.5">Get Proof With Every Answer</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Ask any question. The AI analyzes relevant chunks, generates the answer, and links every claim back to exact file and page citations.
+                Read a short, clear answer with clickable links to the exact paragraph and page in your original file.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Core Enterprise Features */}
-      <section id="features" className="py-20 border-t border-border bg-muted/10">
-        <div className="max-w-5xl mx-auto px-6 sm:px-12">
-          <div className="text-center max-w-2xl mx-auto mb-16">
-            <Badge variant="outline" className="mb-3 text-primary border-primary/20">Enterprise-Grade</Badge>
+      {/* Features in Simple English */}
+      <section id="features" className="py-16 border-t border-border bg-muted/10">
+        <div className="max-w-4xl mx-auto px-6 sm:px-12">
+          <div className="text-center max-w-xl mx-auto mb-12">
+            <Badge variant="outline" className="mb-2 text-primary border-primary/20">Simple & Powerful</Badge>
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
-              Engineered for security, speed, and scale
+              Everything your team needs
             </h2>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Robust multi-tenancy and data protection designed for sensitive technical architectures.
+            <p className="mt-2 text-sm text-muted-foreground">
+              Built to make every developer on your team faster and more independent.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <div className="h-10 w-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-4">
-                <ShieldCheck className="h-5 w-5" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="h-9 w-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center mb-3">
+                <CheckCircle2 className="h-4 w-4" />
               </div>
-              <h3 className="font-semibold text-sm text-foreground mb-1.5">Strict Tenant Isolation</h3>
+              <h3 className="font-semibold text-sm text-foreground mb-1">Clickable Source Links</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Database-level Row-Level Security (RLS) ensures workspace data is cryptographically isolated and never shared between teams.
+                Never wonder if an answer is real. Every claim links straight to the exact page and paragraph in your file.
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <div className="h-10 w-10 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center mb-4">
-                <Lock className="h-5 w-5" />
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="h-9 w-9 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-3">
+                <ShieldCheck className="h-4 w-4" />
               </div>
-              <h3 className="font-semibold text-sm text-foreground mb-1.5">Granular 4-Tier RBAC</h3>
+              <h3 className="font-semibold text-sm text-foreground mb-1">Zero Hallucinations</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Owner, Admin, Member, and Viewer roles with server-side validation protect workspace settings, document uploads, and member management.
+                If the answer isn&apos;t in your files, DocuGround tells you right away instead of guessing or inventing fake steps.
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <div className="h-10 w-10 rounded-lg bg-purple-500/10 text-purple-600 flex items-center justify-center mb-4">
-                <Database className="h-5 w-5" />
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="h-9 w-9 rounded-lg bg-purple-500/10 text-purple-600 flex items-center justify-center mb-3">
+                <FolderKanban className="h-4 w-4" />
               </div>
-              <h3 className="font-semibold text-sm text-foreground mb-1.5">Sub-Second Vector Search</h3>
+              <h3 className="font-semibold text-sm text-foreground mb-1">Organized Workspaces</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                High-performance pgvector indexes match technical semantics and synonyms without requiring exact keyword matches.
+                Create separate spaces for Frontend, Backend, or different projects so your files stay clean and organized.
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <div className="h-10 w-10 rounded-lg bg-emerald-500/10 text-emerald-600 flex items-center justify-center mb-4">
-                <CheckCircle2 className="h-5 w-5" />
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="h-9 w-9 rounded-lg bg-blue-500/10 text-blue-600 flex items-center justify-center mb-3">
+                <Users className="h-4 w-4" />
               </div>
-              <h3 className="font-semibold text-sm text-foreground mb-1.5">Zero Hallucination Guardrails</h3>
+              <h3 className="font-semibold text-sm text-foreground mb-1">Simple Team Roles</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                If information is not contained within your uploaded documents, DocuGround states that clearly rather than inventing answers.
+                Easily control who can upload documents, invite teammates, or just read and search.
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <div className="h-10 w-10 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center mb-4">
-                <Layers className="h-5 w-5" />
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="h-9 w-9 rounded-lg bg-amber-500/10 text-amber-600 flex items-center justify-center mb-3">
+                <Search className="h-4 w-4" />
               </div>
-              <h3 className="font-semibold text-sm text-foreground mb-1.5">Multi-Workspace Architecture</h3>
+              <h3 className="font-semibold text-sm text-foreground mb-1">Smart Search</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Create separate workspaces for Engineering, Security, Product, and Client teams with distinct members and documents.
+                Understands developer questions even if you don&apos;t remember the exact keyword used in the file.
               </p>
             </div>
 
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm">
-              <div className="h-10 w-10 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center mb-4">
-                <Building2 className="h-5 w-5" />
+            <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+              <div className="h-9 w-9 rounded-lg bg-indigo-500/10 text-indigo-600 flex items-center justify-center mb-3">
+                <Lock className="h-4 w-4" />
               </div>
-              <h3 className="font-semibold text-sm text-foreground mb-1.5">Enterprise Privacy</h3>
+              <h3 className="font-semibold text-sm text-foreground mb-1">Completely Private</h3>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Your private documents, queries, and workspace interactions are never used to train public machine learning models.
+                Your code and internal guides are strictly private to your team. We never use your data to train public AI.
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* FAQ Section */}
-      <section id="faq" className="py-20 border-t border-border">
-        <div className="max-w-4xl mx-auto px-6 sm:px-12">
-          <div className="text-center max-w-xl mx-auto mb-14">
+      {/* Simple FAQ */}
+      <section id="faq" className="py-16 border-t border-border">
+        <div className="max-w-3xl mx-auto px-6 sm:px-12">
+          <div className="text-center max-w-xl mx-auto mb-10">
             <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
               Frequently Asked Questions
             </h2>
-            <p className="mt-3 text-sm text-muted-foreground">
-              Everything you need to know about DocuGround AI.
+            <p className="mt-2 text-sm text-muted-foreground">
+              Straightforward answers to common questions.
             </p>
           </div>
 
-          <div className="space-y-4">
-            <div className="rounded-lg border border-border bg-card p-5">
-              <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 text-primary" />
-                How does DocuGround prevent AI hallucinations?
+          <div className="space-y-3.5">
+            <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+              <h4 className="text-sm font-semibold text-foreground mb-1.5 flex items-center gap-2">
+                <HelpCircle className="h-4 w-4 text-primary shrink-0" />
+                How do I know the answers are accurate?
               </h4>
               <p className="text-xs text-muted-foreground leading-relaxed pl-6">
-                DocuGround uses strict retrieval-augmented grounding. When you ask a question, our engine retrieves the exact text chunks from your verified documents and instructs the synthesis model to only use that factual context. Every assertion is accompanied by an exact citation link.
+                DocuGround only answers based on the documents you upload. Beside every answer, it shows you the exact file name and page or line number so you can verify it yourself in one click.
               </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-card p-5">
-              <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 text-primary" />
-                What file formats are supported?
+            <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+              <h4 className="text-sm font-semibold text-foreground mb-1.5 flex items-center gap-2">
+                <HelpCircle className="h-4 w-4 text-primary shrink-0" />
+                What file types can I upload?
               </h4>
               <p className="text-xs text-muted-foreground leading-relaxed pl-6">
-                DocuGround supports PDF architecture documents, Markdown technical specs, plain text documentation, and API references. Files are parsed, chunked, and indexed with full page and section tracking.
+                You can upload PDF documents, Markdown guides (<code className="font-mono text-[11px]">.md</code>), and plain text files (<code className="font-mono text-[11px]">.txt</code>).
               </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-card p-5">
-              <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 text-primary" />
-                Is my engineering data kept private?
+            <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+              <h4 className="text-sm font-semibold text-foreground mb-1.5 flex items-center gap-2">
+                <HelpCircle className="h-4 w-4 text-primary shrink-0" />
+                What happens if the answer isn&apos;t in my files?
               </h4>
               <p className="text-xs text-muted-foreground leading-relaxed pl-6">
-                Yes. Your documents and queries are stored in isolated tenant databases with PostgreSQL Row-Level Security. Data is never shared between workspaces and is never used to train public AI models.
+                DocuGround will clearly say &quot;I couldn&apos;t find this in your documents&quot;. It will never invent commands, settings, or fake steps.
               </p>
             </div>
 
-            <div className="rounded-lg border border-border bg-card p-5">
-              <h4 className="text-sm font-semibold text-foreground mb-2 flex items-center gap-2">
-                <HelpCircle className="h-4 w-4 text-primary" />
-                Can I invite team members with different permissions?
+            <div className="rounded-lg border border-border bg-card p-4 sm:p-5">
+              <h4 className="text-sm font-semibold text-foreground mb-1.5 flex items-center gap-2">
+                <HelpCircle className="h-4 w-4 text-primary shrink-0" />
+                Is my company documentation safe and private?
               </h4>
               <p className="text-xs text-muted-foreground leading-relaxed pl-6">
-                Yes. DocuGround includes a 4-tier Role-Based Access Control system (Owner, Admin, Member, Viewer). You can invite engineers, contractors, or stakeholders and control who can upload, edit, or simply query documents.
+                Yes. Your workspace is private to your team. Your data is isolated, protected, and will never be shared or used to train public AI models.
               </p>
             </div>
           </div>
@@ -440,16 +439,16 @@ export default function HomePage() {
       </section>
 
       {/* Bottom CTA Banner */}
-      <section className="py-20 border-t border-border bg-muted/20 text-center px-6 sm:px-12">
-        <div className="max-w-3xl mx-auto flex flex-col items-center">
-          <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-foreground">
-            Ready to ground your engineering intelligence?
+      <section className="py-16 border-t border-border bg-muted/20 text-center px-6 sm:px-12">
+        <div className="max-w-2xl mx-auto flex flex-col items-center">
+          <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
+            Stop wasting time hunting for docs
           </h2>
-          <p className="mt-4 text-base text-muted-foreground max-w-xl leading-relaxed">
-            Eliminate documentation silos. Give your engineering team instant, verifiable answers backed by clickable citations.
+          <p className="mt-3 text-sm text-muted-foreground max-w-lg leading-relaxed">
+            Give your team instant answers backed by real proof from your project files.
           </p>
 
-          <div className="mt-8 flex flex-col sm:flex-row items-center gap-4">
+          <div className="mt-6 flex flex-col sm:flex-row items-center gap-3">
             <Suspense fallback={<Button size="lg">Loading...</Button>}>
               <Show when="signed-in">
                 <Link href="/dashboard">
@@ -481,7 +480,7 @@ export default function HomePage() {
         <div className="flex items-center gap-6 mt-2 sm:mt-0">
           <Link href="/api/health" className="hover:text-foreground transition-colors">API Status</Link>
           <a href="#features" className="hover:text-foreground transition-colors">Features</a>
-          <a href="#faq" className="hover:text-foreground transition-colors">Security & Privacy</a>
+          <a href="#faq" className="hover:text-foreground transition-colors">Privacy & Security</a>
         </div>
       </footer>
     </div>
