@@ -17,6 +17,8 @@ erDiagram
     users ||--o{ documents : "uploads"
     workspaces ||--o{ audit_logs : "records"
     users ||--o{ audit_logs : "triggers"
+    documents ||--o{ document_chunks : "chunked into"
+    workspaces ||--o{ document_chunks : "owns"
 
     users {
         uuid id PK
@@ -71,6 +73,19 @@ erDiagram
         jsonb details
         timestamptz created_at
     }
+
+    document_chunks {
+        uuid id PK
+        uuid document_id FK
+        uuid workspace_id FK
+        integer chunk_index
+        text content
+        integer page_number
+        integer token_count
+        vector embedding
+        jsonb metadata
+        timestamptz created_at
+    }
 ```
 
 ---
@@ -80,7 +95,16 @@ erDiagram
 In relational SQL, child tables cannot reference parent tables before they exist. You must execute the schemas in this exact sequence:
 
 1. **Extension:** `uuid-ossp` (provides UUID generation).
-2. **Table 1:** `users` (Identity mapping).
+2. **Extension:** `vector` (provides `pgvector` vector operations and embeddings).
+3. **Table 1:** `users` (Identity mapping).
+4. **Table 2:** `workspaces` (Tenant container).
+5. **Table 3:** `workspace_members` (Tenancy junction & RBAC).
+6. **Stored Procedure 1:** `create_workspace_with_owner` (Atomic workspace & owner creation).
+7. **Table 4:** `documents` (Uploaded document metadata & lifecycle status).
+8. **Table 5:** `audit_logs` (Security and compliance audit history).
+9. **Table 6:** `document_chunks` (Extracted text chunks and 768-dim vector embeddings).
+10. **Stored Procedure 2:** `match_document_chunks` (Tenant-isolated semantic similarity search RPC).
+11. **Security Policies:** Row-Level Security (RLS) enforcement on all tables.
 3. **Table 2:** `workspaces` (Tenant containers; references `users`).
 4. **Table 3:** `workspace_members` (RBAC; references `workspaces` and `users`).
 5. **Stored Procedure:** `create_workspace_with_owner` (Atomic workspace + owner transaction).
@@ -342,7 +366,110 @@ CREATE INDEX IF NOT EXISTS idx_audit_logs_workspace_created ON public.audit_logs
 
 ---
 
-### Step 6: Row-Level Security (RLS) Policies
+### Table 6: `document_chunks` (pgvector Embeddings & Grounded Citations)
+
+```sql
+CREATE EXTENSION IF NOT EXISTS vector;
+
+CREATE TABLE IF NOT EXISTS public.document_chunks (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    document_id UUID NOT NULL REFERENCES public.documents(id) ON DELETE CASCADE,
+    workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+    chunk_index INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    page_number INTEGER,
+    token_count INTEGER NOT NULL DEFAULT 0,
+    embedding vector(768),
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT uq_document_chunk UNIQUE (document_id, chunk_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_chunks_workspace ON public.document_chunks(workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_document_chunks_doc_chunk ON public.document_chunks(document_id, chunk_index);
+
+-- HNSW cosine distance index for sub-millisecond vector similarity search
+CREATE INDEX IF NOT EXISTS idx_document_chunks_embedding_hnsw 
+ON public.document_chunks 
+USING hnsw (embedding vector_cosine_ops);
+```
+
+#### Column Explanations
+
+| Column | Type | Constraints | Why it exists |
+|---|---|---|---|
+| `id` | `UUID` | `PRIMARY KEY` | Unique chunk identifier. |
+| `document_id` | `UUID` | `REFERENCES documents(id) ON DELETE CASCADE` | Source document. If the document is deleted, all its chunks and vectors are purged automatically. |
+| `workspace_id` | `UUID` | `REFERENCES workspaces(id) ON DELETE CASCADE` | Enforces strict multi-tenant boundary. |
+| `chunk_index` | `INTEGER` | `NOT NULL` | Sequential position within the source file (0, 1, 2...). |
+| `content` | `TEXT` | `NOT NULL` | The extracted raw text passage (500–800 tokens). |
+| `page_number` | `INTEGER` | Nullable | Page number where this passage originated (for PDF citation grounding). |
+| `token_count` | `INTEGER` | `DEFAULT 0` | Token length of the chunk for prompt budget estimation. |
+| `embedding` | `vector(768)` | Nullable | Gemini `text-embedding-004` 768-dimensional vector representation. |
+| `metadata` | `JSONB` | `DEFAULT '{}'::jsonb` | Section headings, author tags, and parser metadata. |
+| `uq_document_chunk`| `UNIQUE` | `(document_id, chunk_index)` | Prevents duplicate chunks for the same index upon re-ingestion. |
+
+#### Why HNSW over IVFFlat?
+* **Zero Warm-up / Training:** IVFFlat requires thousands of pre-existing vectors to compute Voronoi partition centroids (`lists`), failing on new or growing databases.
+* **HNSW (Hierarchical Navigable Small World):** Builds a multi-layer graph index immediately upon insertion, providing blazing-fast cosine similarity lookups even on small or growing workspaces.
+
+---
+
+### Stored Procedure 2: `match_document_chunks` (Tenant-Isolated Vector Search)
+
+```sql
+CREATE OR REPLACE FUNCTION public.match_document_chunks (
+    query_embedding vector(768),
+    match_threshold float,
+    match_count int,
+    p_workspace_id uuid
+)
+RETURNS TABLE (
+    id uuid,
+    document_id uuid,
+    workspace_id uuid,
+    chunk_index int,
+    content text,
+    page_number int,
+    similarity float,
+    metadata jsonb
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+    RETURN QUERY
+    SELECT
+        dc.id,
+        dc.document_id,
+        dc.workspace_id,
+        dc.chunk_index,
+        dc.content,
+        dc.page_number,
+        (1 - (dc.embedding <=> query_embedding))::float AS similarity,
+        dc.metadata
+    FROM public.document_chunks dc
+    JOIN public.documents d ON d.id = dc.document_id
+    WHERE dc.workspace_id = p_workspace_id
+      AND d.status != 'DELETING'
+      AND dc.embedding IS NOT NULL
+      AND (1 - (dc.embedding <=> query_embedding)) > match_threshold
+    ORDER BY dc.embedding <=> query_embedding ASC
+    LIMIT match_count;
+END;
+$$;
+```
+
+#### How it works:
+1. `dc.workspace_id = p_workspace_id`: Guarantees no cross-tenant leakage.
+2. `d.status != 'DELETING'`: Instantly excludes documents undergoing deletion.
+3. `<=>`: PostgreSQL `pgvector` cosine distance operator ($1 - \text{cosine similarity}$).
+4. `ORDER BY dc.embedding <=> query_embedding ASC`: Returns the most semantically relevant chunks first.
+
+---
+
+### Step 7: Row-Level Security (RLS) Policies
 
 ```sql
 -- 1. Enable RLS on all tables
@@ -351,6 +478,7 @@ ALTER TABLE public.workspaces ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.workspace_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.documents ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.document_chunks ENABLE ROW LEVEL SECURITY;
 
 -- 2. Users can read their own profile
 CREATE POLICY "Users can read own profile" ON public.users
@@ -398,6 +526,17 @@ CREATE POLICY "Admins can view workspace audit logs" ON public.audit_logs
             WHERE wm.workspace_id = audit_logs.workspace_id
             AND u.clerk_user_id = auth.jwt() ->> 'sub'
             AND wm.role IN ('OWNER', 'ADMIN')
+        )
+    );
+
+-- 7. Document chunks are accessible only to members of that workspace
+CREATE POLICY "Members can view workspace document chunks" ON public.document_chunks
+    FOR SELECT USING (
+        EXISTS (
+            SELECT 1 FROM public.workspace_members wm
+            JOIN public.users u ON u.id = wm.user_id
+            WHERE wm.workspace_id = document_chunks.workspace_id
+            AND u.clerk_user_id = auth.jwt() ->> 'sub'
         )
     );
 ```

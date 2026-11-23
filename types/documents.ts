@@ -49,3 +49,45 @@ export interface AuditLogItem {
   createdAt: string;
 }
 
+export interface DocumentChunk {
+  id: string;
+  documentId: string;
+  workspaceId: string;
+  chunkIndex: number;
+  content: string;
+  pageNumber: number | null;
+  tokenCount: number;
+  embedding?: number[] | null;
+  metadata: Record<string, any>;
+  createdAt: string;
+}
+
+export interface CreateChunkInput {
+  documentId: string;
+  workspaceId: string;
+  chunkIndex: number;
+  content: string;
+  pageNumber?: number | null;
+  tokenCount: number;
+  embedding?: number[] | null;
+  metadata?: Record<string, any>;
+}
+
+export interface SearchResultChunk {
+  id: string;
+  documentId: string;
+  workspaceId: string;
+  chunkIndex: number;
+  content: string;
+  pageNumber: number | null;
+  similarity: number;
+  metadata: Record<string, any>;
+}
+
+export interface MatchChunksParams {
+  queryEmbedding: number[];
+  matchThreshold: number;
+  matchCount: number;
+  workspaceId: string;
+}
+
