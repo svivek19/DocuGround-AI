@@ -1,7 +1,7 @@
 # DocuGround AI — Comprehensive Manual Testing Guide
 
 **Document Purpose:** A living, step-by-step manual testing guide for every feature in DocuGround AI.  
-**Maintained Status:** Continuously updated as each sprint/feature phase completes.  
+**Maintained Status:** Continuously updated as each feature milestone completes.  
 **Last Updated:** November 2026 (Phase 1 & Phase 2 Verified)
 
 ---
@@ -23,7 +23,7 @@ npm run dev
 
 ---
 
-## 2. Sprint 1 Test Suite: Foundation, Authentication & Tenancy
+## 2. Foundation, Authentication & Tenancy Verification
 
 ### Test Case 1.1: Landing Page & Public Navigation
 * **URL:** `http://localhost:3000/`
@@ -101,7 +101,7 @@ npm run dev
 
 ---
 
-## 3. Sprint 2 Test Suite: Workspace Management & Document Pipeline
+## 3. Workspace Management & Document Pipeline Verification
 
 ### Test Case 2.1: Workspace Settings Inspection
 * **URL:** `http://localhost:3000/settings`
@@ -211,16 +211,75 @@ npm run dev
 
 ---
 
-## 4. Sprint 3 Test Suite: Document Ingestion & Semantic Search (Coming Next)
+## 4. Document Ingestion, Embeddings & Semantic Search Verification
 
-*(This section will be populated with step-by-step verification procedures upon Sprint 3 completion)*
+### Test Case 3.1: Document Upload & End-to-End Ingestion
+* **URL:** `http://localhost:3000/documents`
+* **Sample Test File:** `docs/sample-documents/api-security-policy.pdf`
+* **Steps:**
+  1. Ensure dev server is running (`npm run dev`).
+  2. Navigate to `http://localhost:3000/documents`.
+  3. Drag and drop or upload `docs/sample-documents/api-security-policy.pdf`.
+  4. Once upload completes, the file enters the asynchronous processing pipeline:
+     * Immediately transitions from `UPLOADED` &rarr; `QUEUED`.
+     * The ingestion pipeline downloads the file, extracts text page-by-page, generates 500–800 token overlapping chunks, calls Gemini for 768-dim embeddings, and stores them in `document_chunks`.
+     * On completion, the document badge updates to **`COMPLETED`**.
+* **Expected Result:** Document smoothly processes to `COMPLETED` without manual intervention or UI freezing.
 
-- [ ] **Test Case 3.1:** Asynchronous background ingestion pipeline execution.
-- [ ] **Test Case 3.2:** Page-by-page text extraction retaining exact page metadata.
-- [ ] **Test Case 3.3:** Deterministic chunking (500–800 tokens with 50–100 token overlap).
-- [ ] **Test Case 3.4:** Vector embedding generation via Gemini API (`text-embedding-004`).
-- [ ] **Test Case 3.5:** pgvector similarity search scoped to active workspace.
-- [ ] **Test Case 3.6:** Interactive search bar returning grounded passages with clickable page citations.
+---
+
+### Test Case 3.2: Inspecting Chunks in Supabase Table Editor
+* **URL:** [Supabase Dashboard &rarr; Table Editor &rarr; `document_chunks`](https://supabase.com/dashboard/project/auuoquxeitxascnuyorb/editor)
+* **Steps:**
+  1. Open the Supabase Table Editor for `document_chunks`.
+  2. Locate the rows generated for your uploaded document.
+* **Expected Result:**
+  * Multiple rows created with sequential `chunk_index` (0, 1, 2...).
+  * `page_number` correctly reflects the source PDF page (e.g. `1`).
+  * `embedding` column contains 768-dimensional float arrays.
+  * `workspace_id` strictly matches the active workspace.
+
+---
+
+### Test Case 3.3: Semantic Similarity Search via API
+* **Endpoint:** `POST /api/workspaces/[workspaceId]/search`
+* **Test via Terminal (curl):**
+  ```bash
+  # In your terminal, test a natural language question:
+  curl -X POST http://localhost:3000/api/workspaces/<YOUR_WORKSPACE_ID>/search \
+    -H "Content-Type: application/json" \
+    -d '{
+      "query": "What is the token expiration policy?",
+      "matchThreshold": 0.3,
+      "matchCount": 5
+    }'
+  ```
+* **Expected Result:**
+  * Returns HTTP 200 with matching chunks ordered by cosine similarity (`similarity` score between 0.0 and 1.0).
+  * Returns the exact paragraph from Section 1 (*"Tokens expire after exactly 60 minutes..."*) with `page_number: 1`.
+
+---
+
+### Test Case 3.4: Workspace Isolation & Security Boundary
+* **Steps:**
+  1. Query the search endpoint using a different `workspaceId` (or an unauthenticated session).
+* **Expected Result:**
+  * Returns HTTP 403 Forbidden (*"Access denied: You do not have permission to search documents"*).
+  * Chunks from Workspace A can never leak or be retrieved by Workspace B.
+
+---
+
+### Test Case 3.5: Document Reprocessing
+* **Endpoint:** `POST /api/workspaces/[workspaceId]/documents/[docId]/reprocess`
+* **Steps:**
+  1. Trigger reprocess for an existing document:
+     ```bash
+     curl -X POST http://localhost:3000/api/workspaces/<YOUR_WORKSPACE_ID>/documents/<DOC_ID>/reprocess
+     ```
+* **Expected Result:**
+  * Previous chunks for that document are cleared.
+  * Document transitions to `QUEUED` &rarr; `PROCESSING` &rarr; `COMPLETED`.
+  * New embeddings are generated and re-inserted cleanly without duplicate chunk index errors.
 
 ---
 

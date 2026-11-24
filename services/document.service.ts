@@ -1,6 +1,7 @@
 import { DocumentRepository } from "@/repositories/document.repository";
 import { MemberRepository } from "@/repositories/member.repository";
 import { WorkspaceRepository } from "@/repositories/workspace.repository";
+import { IngestionService } from "./ingestion.service";
 import { hasPermission } from "@/lib/auth/rbac";
 import {
   CompleteDocumentUploadInput,
@@ -99,7 +100,44 @@ export class DocumentService {
       { filename: doc.filename, checksum: input.checksum }
     );
 
+    // Asynchronously kick off ingestion pipeline without blocking response
+    IngestionService.processDocument(workspaceId, doc.id).catch((err) => {
+      console.error(`[Ingestion] Background processing failed for ${doc.id}:`, err);
+    });
+
     return updated;
+  }
+
+  /**
+   * Manually triggers reprocessing of a failed or existing document
+   */
+  static async reprocessDocument(
+    workspaceId: string,
+    actorUserId: string,
+    documentId: string
+  ): Promise<DocumentItem> {
+    const actor = await WorkspaceRepository.findMember(workspaceId, actorUserId);
+    if (!actor || !hasPermission(actor.role, "documents:upload")) {
+      throw new Error("Access denied: You do not have permission to reprocess documents");
+    }
+
+    const doc = await DocumentRepository.getById(workspaceId, documentId);
+    if (!doc) {
+      throw new Error("Document not found in this workspace");
+    }
+
+    const queued = await DocumentRepository.updateStatus(
+      workspaceId,
+      documentId,
+      "QUEUED"
+    );
+
+    // Asynchronously trigger ingestion
+    IngestionService.processDocument(workspaceId, documentId).catch((err) => {
+      console.error(`[Ingestion] Reprocess failed for ${documentId}:`, err);
+    });
+
+    return queued;
   }
 
   /**

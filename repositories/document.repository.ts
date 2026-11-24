@@ -178,6 +178,19 @@ export class DocumentRepository {
     }
   }
 
+  static async downloadDocument(storagePath: string): Promise<Buffer> {
+    const { data, error } = await this.db.storage
+      .from(this.STORAGE_BUCKET)
+      .download(storagePath);
+
+    if (error || !data) {
+      throw new Error(`Failed to download document from storage: ${error?.message}`);
+    }
+
+    const arrayBuffer = await data.arrayBuffer();
+    return Buffer.from(arrayBuffer);
+  }
+
   private static mapDocument(row: any): DocumentItem {
     return {
       id: row.id,
