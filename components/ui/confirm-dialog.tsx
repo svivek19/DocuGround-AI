@@ -13,6 +13,7 @@ interface ConfirmDialogProps {
   cancelText?: string;
   variant?: "destructive" | "default";
   isLoading?: boolean;
+  error?: string | null;
   onConfirm: () => void | Promise<void>;
 }
 
@@ -25,6 +26,7 @@ export function ConfirmDialog({
   cancelText = "Cancel",
   variant = "default",
   isLoading = false,
+  error = null,
   onConfirm,
 }: ConfirmDialogProps) {
   const isDestructive = variant === "destructive";
@@ -60,6 +62,13 @@ export function ConfirmDialog({
             </p>
           </div>
         </div>
+
+        {error && (
+          <div className="rounded-md border border-destructive/20 bg-destructive/10 p-3 text-xs text-destructive flex items-start gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-destructive" />
+            <div className="font-medium leading-relaxed">{error}</div>
+          </div>
+        )}
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-border">
           <Button

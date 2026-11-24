@@ -40,6 +40,7 @@ export function MembersTable({
   const [confirmMember, setConfirmMember] = useState<WorkspaceMemberDetail | null>(null);
 
   const canManageMembers = actorRole === "OWNER" || actorRole === "ADMIN";
+  const ownerCount = members.filter((m) => m.role === "OWNER").length;
 
   const getRoleIcon = (role: WorkspaceRole) => {
     switch (role) {
@@ -67,6 +68,7 @@ export function MembersTable({
   };
 
   const handleRemoveClick = (member: WorkspaceMemberDetail) => {
+    setActionError(null);
     setConfirmMember(member);
   };
 
@@ -193,21 +195,29 @@ export function MembersTable({
 
                       {canManageMembers && (
                         <td className="py-3 px-4 text-right">
-                          {canEditThisMember || member.userId === currentUserId ? (
+                          {member.role === "OWNER" && ownerCount <= 1 ? (
+                            <span
+                              className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-md select-none"
+                              title="Workspaces require at least one owner. Promote another member to Owner before removing."
+                            >
+                              <Crown className="h-3 w-3" />
+                              Sole Owner
+                            </span>
+                          ) : canEditThisMember || member.userId === currentUserId ? (
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => handleRemoveClick(member)}
                               disabled={removingId === member.id}
                               className="h-8 text-xs text-muted-foreground hover:text-destructive gap-1 px-2"
-                              title="Remove member"
+                              title={member.userId === currentUserId ? "Leave workspace" : "Remove member"}
                             >
                               {removingId === member.id ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />
                               ) : (
                                 <UserX className="h-3.5 w-3.5" />
                               )}
-                              <span>Remove</span>
+                              <span>{member.userId === currentUserId ? "Leave" : "Remove"}</span>
                             </Button>
                           ) : (
                             <span className="text-[11px] text-muted-foreground italic">Protected</span>
@@ -225,14 +235,21 @@ export function MembersTable({
 
       <ConfirmDialog
         open={!!confirmMember}
-        onOpenChange={(open) => !open && setConfirmMember(null)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setConfirmMember(null);
+            setActionError(null);
+          }
+        }}
         title={
           confirmMember?.userId === currentUserId
             ? "Leave Workspace"
             : "Remove Team Member"
         }
         description={
-          confirmMember?.userId === currentUserId
+          confirmMember?.role === "OWNER" && ownerCount <= 1
+            ? "This member is the last Owner of the workspace. Workspaces must have at least one owner. Please promote another member to Owner before leaving or removing this account."
+            : confirmMember?.userId === currentUserId
             ? "Are you sure you want to leave this workspace? You will immediately lose access to all documents, knowledge bases, and workspace activities."
             : `Are you sure you want to remove ${
                 confirmMember?.user.fullName || confirmMember?.user.email
@@ -244,8 +261,18 @@ export function MembersTable({
             : "Remove Member"
         }
         variant="destructive"
+        error={
+          actionError ||
+          (confirmMember?.role === "OWNER" && ownerCount <= 1
+            ? "Action rejected: Cannot remove the last owner of the workspace"
+            : null)
+        }
         isLoading={removingId === confirmMember?.id}
-        onConfirm={handleRemoveConfirmed}
+        onConfirm={
+          confirmMember?.role === "OWNER" && ownerCount <= 1
+            ? () => {}
+            : handleRemoveConfirmed
+        }
       />
     </div>
   );
