@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { DocumentChunkDrawer } from "./document-chunk-drawer";
 import {
   FileText,
   Search,
@@ -20,6 +21,7 @@ import {
   CheckSquare,
   Square,
   MinusSquare,
+  Layers,
 } from "lucide-react";
 
 interface DocumentsTableProps {
@@ -31,6 +33,7 @@ interface DocumentsTableProps {
   onBulkDeleteDocuments?: (docIds: string[]) => Promise<void>;
   onBulkReprocessDocuments?: (docIds: string[]) => Promise<void>;
   userRole?: string;
+  workspaceId?: string;
 }
 
 export function DocumentsTable({
@@ -42,12 +45,14 @@ export function DocumentsTable({
   onBulkDeleteDocuments,
   onBulkReprocessDocuments,
   userRole = "MEMBER",
+  workspaceId,
 }: DocumentsTableProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStatus, setSelectedStatus] = useState<string>("ALL");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [reprocessingId, setReprocessingId] = useState<string | null>(null);
+  const [inspectDoc, setInspectDoc] = useState<DocumentItem | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [confirmDoc, setConfirmDoc] = useState<DocumentItem | null>(null);
   const [showBulkDeleteDialog, setShowBulkDeleteDialog] = useState(false);
@@ -386,19 +391,23 @@ export function DocumentsTable({
                         </button>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex items-center gap-2.5 max-w-sm truncate">
+                        <button
+                          type="button"
+                          onClick={() => setInspectDoc(doc)}
+                          className="flex items-center gap-2.5 max-w-sm truncate text-left group hover:text-primary transition-colors"
+                        >
                           {doc.filename.endsWith(".pdf") ? (
                             <FileText className="h-4 w-4 text-red-500 shrink-0" />
                           ) : (
                             <FileCode className="h-4 w-4 text-blue-500 shrink-0" />
                           )}
                           <span
-                            className="font-medium truncate text-foreground"
-                            title={doc.filename}
+                            className="font-medium truncate text-foreground group-hover:text-primary transition-colors"
+                            title="Click to inspect vector chunks"
                           >
                             {doc.filename}
                           </span>
-                        </div>
+                        </button>
                       </td>
                       <td className="py-3 px-4 text-muted-foreground font-mono">
                         {formatFileSize(doc.fileSize)}
@@ -409,6 +418,16 @@ export function DocumentsTable({
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => setInspectDoc(doc)}
+                            className="h-8 w-8 p-0 text-muted-foreground hover:text-primary"
+                            title="Inspect vector chunks"
+                          >
+                            <Layers className="h-3.5 w-3.5" />
+                          </Button>
+
                           {canReprocess && onReprocessDocument && (
                             <Button
                               variant="ghost"
@@ -479,6 +498,14 @@ export function DocumentsTable({
         variant="destructive"
         isLoading={isBulkActionLoading}
         onConfirm={handleBulkDeleteConfirmed}
+      />
+
+      {/* Vector Chunk Inspector Drawer */}
+      <DocumentChunkDrawer
+        open={!!inspectDoc}
+        onClose={() => setInspectDoc(null)}
+        workspaceId={workspaceId || (inspectDoc ? inspectDoc.workspaceId : "")}
+        document={inspectDoc}
       />
     </div>
   );

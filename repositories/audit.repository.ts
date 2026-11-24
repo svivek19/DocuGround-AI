@@ -14,9 +14,9 @@ export class AuditRepository {
       workspace_id: params.workspaceId,
       actor_id: params.actorId || null,
       action: params.action,
-      resource_type: params.resourceType,
-      resource_id: params.resourceId || null,
-      metadata: params.metadata || {},
+      entity_type: params.resourceType,
+      entity_id: params.resourceId || null,
+      details: params.metadata || {},
     });
 
     if (error) {
@@ -35,7 +35,7 @@ export class AuditRepository {
   ): Promise<AuditLogEntry[]> {
     const { data, error } = await this.db
       .from("audit_logs")
-      .select("*")
+      .select("*, actor:users!actor_id(full_name, email)")
       .eq("workspace_id", workspaceId)
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);
@@ -44,14 +44,16 @@ export class AuditRepository {
       throw new Error(`Failed to list audit logs: ${error.message}`);
     }
 
-    return (data || []).map((row) => ({
+    return (data || []).map((row: any) => ({
       id: row.id,
       workspaceId: row.workspace_id,
       actorId: row.actor_id,
+      actorName: row.actor?.full_name || null,
+      actorEmail: row.actor?.email || null,
       action: row.action,
-      resourceType: row.resource_type,
-      resourceId: row.resource_id,
-      metadata: row.metadata || {},
+      resourceType: row.entity_type || row.resource_type || "SYSTEM",
+      resourceId: row.entity_id || row.resource_id || null,
+      metadata: row.details || row.metadata || {},
       createdAt: row.created_at,
     }));
   }

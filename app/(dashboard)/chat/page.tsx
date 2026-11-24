@@ -167,7 +167,10 @@ export default function ChatPage() {
     try {
       const res = await fetch(`/api/workspaces/${activeWorkspace.id}/chat`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
         body: JSON.stringify({
           conversationId: activeConversationId || undefined,
           question: userQuestion,
@@ -179,25 +182,120 @@ export default function ChatPage() {
         throw new Error(errorData.error || "Failed to generate answer");
       }
 
-      const data = await res.json();
+      const contentType = res.headers.get("content-type") || "";
 
-      // Update active conversation ID if newly created
-      if (!activeConversationId && data.conversationId) {
-        setActiveConversationId(data.conversationId);
-        // Refresh conversations list
-        const convRes = await fetch(`/api/workspaces/${activeWorkspace.id}/conversations`);
-        if (convRes.ok) {
-          const convData = await convRes.json();
-          setConversations(convData.conversations || []);
+      if (contentType.includes("text/event-stream") && res.body) {
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let streamedText = "";
+        let currentCitations: any[] = [];
+        const streamingAssistantId = `streaming-${Date.now()}`;
+
+        // Initialize streaming assistant placeholder
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: streamingAssistantId,
+            conversationId: activeConversationId || "temp",
+            workspaceId: activeWorkspace.id,
+            role: "assistant",
+            content: "",
+            metadata: { streaming: true },
+            createdAt: new Date().toISOString(),
+          },
+        ]);
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          buffer += decoder.decode(value, { stream: true });
+          const parts = buffer.split("\n\n");
+          buffer = parts.pop() || "";
+
+          for (const block of parts) {
+            const lines = block.split("\n");
+            let event = "message";
+            let dataStr = "";
+
+            for (const line of lines) {
+              if (line.startsWith("event:")) {
+                event = line.replace(/^event:\s*/, "").trim();
+              } else if (line.startsWith("data:")) {
+                dataStr = line.replace(/^data:\s*/, "").trim();
+              }
+            }
+
+            if (!dataStr) continue;
+
+            try {
+              const parsed = JSON.parse(dataStr);
+
+              if (event === "metadata") {
+                if (!activeConversationId && parsed.conversationId) {
+                  setActiveConversationId(parsed.conversationId);
+                  fetch(`/api/workspaces/${activeWorkspace.id}/conversations`)
+                    .then((r) => r.json())
+                    .then((d) => setConversations(d.conversations || []))
+                    .catch(() => {});
+                }
+                currentCitations = parsed.citations || [];
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === tempUserMsg.id ? parsed.userMessage : m
+                  )
+                );
+              } else if (event === "delta") {
+                streamedText += parsed.text || "";
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === streamingAssistantId
+                      ? {
+                          ...m,
+                          content: streamedText,
+                          citations: currentCitations,
+                        }
+                      : m
+                  )
+                );
+              } else if (event === "done") {
+                setMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === streamingAssistantId ? parsed.assistantMessage : m
+                  )
+                );
+              } else if (event === "error") {
+                throw new Error(parsed.error || "Streaming error occurred");
+              }
+            } catch (err: any) {
+              if (err.message && !err.message.includes("JSON")) {
+                throw err;
+              }
+            }
+          }
         }
-      }
+      } else {
+        const data = await res.json();
 
-      // Replace temp user message and append assistant response
-      setMessages((prev) => [
-        ...prev.filter((m) => m.id !== tempUserMsg.id),
-        data.userMessage,
-        data.assistantMessage,
-      ]);
+        // Update active conversation ID if newly created
+        if (!activeConversationId && data.conversationId) {
+          setActiveConversationId(data.conversationId);
+          // Refresh conversations list
+          const convRes = await fetch(`/api/workspaces/${activeWorkspace.id}/conversations`);
+          if (convRes.ok) {
+            const convData = await convRes.json();
+            setConversations(convData.conversations || []);
+          }
+        }
+
+        // Replace temp user message and append assistant response
+        setMessages((prev) => [
+          ...prev.filter((m) => m.id !== tempUserMsg.id),
+          data.userMessage,
+          data.assistantMessage,
+        ]);
+      }
     } catch (err: any) {
       // Append error message from assistant
       const errorMsg: ChatMessage = {

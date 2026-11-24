@@ -21,6 +21,7 @@ const navigationItems = [
   { name: "Document Library", href: "/documents", icon: Files },
   { name: "AI Assistant", href: "/chat", icon: MessageSquare },
   { name: "Team & Roles", href: "/settings/members", icon: Users },
+  { name: "Audit Trail", href: "/settings/audit", icon: ShieldCheck },
   { name: "Workspace Settings", href: "/settings", icon: Settings },
 ];
 

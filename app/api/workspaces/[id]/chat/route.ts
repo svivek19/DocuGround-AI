@@ -74,7 +74,72 @@ export async function POST(
       }
     }
 
-    // 5. Run Grounded RAG Generation
+    const isStream =
+      req.headers.get("accept")?.includes("text/event-stream") ||
+      req.nextUrl.searchParams.get("stream") === "true";
+
+    if (isStream) {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        async start(controller) {
+          try {
+            await RAGService.streamQuestion(
+              {
+                workspaceId,
+                conversationId,
+                userId: user.id,
+                question: validated.question,
+              },
+              {
+                onMetadata(metadata) {
+                  controller.enqueue(
+                    encoder.encode(`event: metadata\ndata: ${JSON.stringify(metadata)}\n\n`)
+                  );
+                },
+                onDelta(delta) {
+                  controller.enqueue(
+                    encoder.encode(`event: delta\ndata: ${JSON.stringify({ text: delta })}\n\n`)
+                  );
+                },
+                onDone(assistantMessage) {
+                  controller.enqueue(
+                    encoder.encode(`event: done\ndata: ${JSON.stringify({ assistantMessage })}\n\n`)
+                  );
+                  controller.close();
+                },
+              }
+            );
+
+            AuditService.track({
+              workspaceId,
+              actorId: user.id,
+              action: "CHAT_QUERY",
+              resourceType: "conversation",
+              resourceId: conversationId,
+              metadata: {
+                questionLength: validated.question.length,
+                streamed: true,
+              },
+            }).catch(() => {});
+          } catch (err: any) {
+            controller.enqueue(
+              encoder.encode(`event: error\ndata: ${JSON.stringify({ error: err.message })}\n\n`)
+            );
+            controller.close();
+          }
+        },
+      });
+
+      return new Response(stream, {
+        headers: {
+          "Content-Type": "text/event-stream; charset=utf-8",
+          "Cache-Control": "no-cache, no-transform",
+          Connection: "keep-alive",
+        },
+      });
+    }
+
+    // 5. Run Grounded RAG Generation (Standard non-streaming)
     const result = await RAGService.askQuestion({
       workspaceId,
       conversationId,

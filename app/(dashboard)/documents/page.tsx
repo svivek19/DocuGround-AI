@@ -171,6 +171,7 @@ export default function DocumentsPage() {
             <DocumentsTable
               documents={documents}
               isLoading={isLoading}
+              workspaceId={activeWorkspace.id}
               onRefresh={() => fetchDocuments(activeWorkspace.id)}
               onDeleteDocument={handleDeleteDocument}
               onReprocessDocument={handleReprocessDocument}
