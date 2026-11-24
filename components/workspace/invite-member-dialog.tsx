@@ -37,6 +37,10 @@ export function InviteMemberDialog({
 
       const data = await res.json();
       if (!res.ok) {
+        if (data.details?.fieldErrors) {
+          const first = Object.values(data.details.fieldErrors).flat()[0] as string;
+          throw new Error(first || data.error || "Failed to invite member");
+        }
         throw new Error(data.error || "Failed to invite member");
       }
 
