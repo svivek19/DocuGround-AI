@@ -90,6 +90,32 @@ export default function DocumentsPage() {
     }
   };
 
+  const handleReprocessDocument = async (docId: string) => {
+    if (!activeWorkspace) return;
+    const res = await fetch(
+      `/api/workspaces/${activeWorkspace.id}/documents/${docId}/reprocess`,
+      { method: "POST" }
+    );
+
+    if (res.ok) {
+      // Refresh documents
+      fetchDocuments(activeWorkspace.id);
+    } else {
+      const err = await res.json();
+      throw new Error(err.error || "Failed to reprocess document");
+    }
+  };
+
+  const handleBulkDelete = async (docIds: string[]) => {
+    if (!activeWorkspace || docIds.length === 0) return;
+    for (const docId of docIds) {
+      await fetch(`/api/workspaces/${activeWorkspace.id}/documents/${docId}`, {
+        method: "DELETE",
+      });
+    }
+    setDocuments((prev) => prev.filter((d) => !docIds.includes(d.id)));
+  };
+
   return (
     <div className="space-y-8 animate-in fade-in duration-300">
       {/* Page Header */}
@@ -147,6 +173,8 @@ export default function DocumentsPage() {
               isLoading={isLoading}
               onRefresh={() => fetchDocuments(activeWorkspace.id)}
               onDeleteDocument={handleDeleteDocument}
+              onReprocessDocument={handleReprocessDocument}
+              onBulkDeleteDocuments={handleBulkDelete}
               userRole={activeWorkspace.currentUserRole}
             />
           </div>

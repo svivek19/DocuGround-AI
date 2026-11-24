@@ -156,26 +156,20 @@ export class DocumentRepository {
   static async createSignedUploadUrl(
     storagePath: string
   ): Promise<{ signedUrl: string; token?: string }> {
-    try {
-      const { data, error } = await this.db.storage
-        .from(this.STORAGE_BUCKET)
-        .createSignedUploadUrl(storagePath);
+    const { data, error } = await this.db.storage
+      .from(this.STORAGE_BUCKET)
+      .createSignedUploadUrl(storagePath);
 
-      if (error || !data) {
-        return {
-          signedUrl: `/api/mock-storage/upload?path=${encodeURIComponent(storagePath)}`,
-        };
-      }
-
-      return {
-        signedUrl: data.signedUrl,
-        token: data.token,
-      };
-    } catch {
-      return {
-        signedUrl: `/api/mock-storage/upload?path=${encodeURIComponent(storagePath)}`,
-      };
+    if (error || !data) {
+      throw new Error(
+        `Failed to generate upload URL in storage bucket "${this.STORAGE_BUCKET}": ${error?.message || "Bucket not found"}. Ensure the "documents" bucket exists in Supabase Storage.`
+      );
     }
+
+    return {
+      signedUrl: data.signedUrl,
+      token: data.token,
+    };
   }
 
   static async downloadDocument(storagePath: string): Promise<Buffer> {
