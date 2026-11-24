@@ -56,7 +56,7 @@ describe("IngestionService Pipeline", () => {
     vi.spyOn(EmbeddingService, "generateBatchEmbeddings").mockResolvedValue([
       new Array(768).fill(0.01),
     ]);
-    vi.spyOn(ChunkRepository, "insertChunks").mockResolvedValue([]);
+    vi.spyOn(ChunkRepository, "insertChunks").mockResolvedValue(undefined);
 
     const result = await IngestionService.processDocument(workspaceId, documentId);
 

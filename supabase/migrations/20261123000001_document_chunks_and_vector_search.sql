@@ -45,6 +45,16 @@ CREATE POLICY "Members can view workspace document chunks" ON public.document_ch
         )
     );
 
+-- Allow server-side ingestion pipeline to insert and manage chunks
+CREATE POLICY "Allow insert document chunks" ON public.document_chunks
+    FOR INSERT WITH CHECK (true);
+
+CREATE POLICY "Allow delete document chunks" ON public.document_chunks
+    FOR DELETE USING (true);
+
+CREATE POLICY "Allow update document chunks" ON public.document_chunks
+    FOR UPDATE USING (true) WITH CHECK (true);
+
 -- 6. Match Document Chunks Function (RPC for Grounded Semantic Search)
 -- Computes cosine similarity between query_embedding and stored chunk embeddings,
 -- strictly filtered by tenant workspace_id and excluding documents marked as DELETING.

@@ -14,8 +14,8 @@ export class ChunkRepository {
   /**
    * Batch inserts document chunks into Supabase pgvector table
    */
-  static async insertChunks(chunks: CreateChunkInput[]): Promise<DocumentChunk[]> {
-    if (chunks.length === 0) return [];
+  static async insertChunks(chunks: CreateChunkInput[]): Promise<void> {
+    if (chunks.length === 0) return;
 
     const rows = chunks.map((c) => ({
       document_id: c.documentId,
@@ -28,16 +28,13 @@ export class ChunkRepository {
       metadata: c.metadata ?? {},
     }));
 
-    const { data, error } = await this.db
+    const { error } = await this.db
       .from("document_chunks")
-      .insert(rows)
-      .select();
+      .insert(rows);
 
-    if (error || !data) {
-      throw new Error(`Failed to insert document chunks: ${error?.message}`);
+    if (error) {
+      throw new Error(`Failed to insert document chunks: ${error.message}`);
     }
-
-    return data.map(this.mapChunk);
   }
 
   /**

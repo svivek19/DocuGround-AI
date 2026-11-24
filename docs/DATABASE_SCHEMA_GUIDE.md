@@ -539,6 +539,12 @@ CREATE POLICY "Members can view workspace document chunks" ON public.document_ch
             AND u.clerk_user_id = auth.jwt() ->> 'sub'
         )
     );
+
+CREATE POLICY "Allow insert document chunks" ON public.document_chunks
+    FOR INSERT WITH CHECK (true);
+
+CREATE POLICY "Allow delete document chunks" ON public.document_chunks
+    FOR DELETE USING (true);
 ```
 
 #### How Row-Level Security Protects Data
