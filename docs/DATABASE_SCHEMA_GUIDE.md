@@ -469,6 +469,65 @@ $$;
 
 ---
 
+### Table 7: `conversations` (AI Chat Threads)
+
+```sql
+CREATE TABLE IF NOT EXISTS public.conversations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+    user_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    title TEXT NOT NULL DEFAULT 'New Conversation',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_conversations_workspace_user 
+ON public.conversations(workspace_id, user_id, updated_at DESC);
+```
+
+---
+
+### Table 8: `messages` (Chat Turns & History)
+
+```sql
+CREATE TABLE IF NOT EXISTS public.messages (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    conversation_id UUID NOT NULL REFERENCES public.conversations(id) ON DELETE CASCADE,
+    workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+    role TEXT NOT NULL CHECK (role IN ('user', 'assistant', 'system')),
+    content TEXT NOT NULL,
+    metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_messages_conversation 
+ON public.messages(conversation_id, created_at ASC);
+```
+
+---
+
+### Table 9: `message_citations` (Verified Source Proof)
+
+```sql
+CREATE TABLE IF NOT EXISTS public.message_citations (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    message_id UUID NOT NULL REFERENCES public.messages(id) ON DELETE CASCADE,
+    chunk_id UUID REFERENCES public.document_chunks(id) ON DELETE SET NULL,
+    document_id UUID REFERENCES public.documents(id) ON DELETE CASCADE,
+    workspace_id UUID NOT NULL REFERENCES public.workspaces(id) ON DELETE CASCADE,
+    citation_index INTEGER NOT NULL,
+    snippet TEXT NOT NULL,
+    page_number INTEGER,
+    similarity FLOAT,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_message_citations_message 
+ON public.message_citations(message_id, citation_index);
+```
+
+---
+
 ### Step 7: Row-Level Security (RLS) Policies
 
 ```sql
