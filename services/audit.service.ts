@@ -29,3 +29,4 @@ export class AuditService {
     return AuditRepository.listLogs(workspaceId, limit);
   }
 }
+

@@ -27,3 +27,4 @@ export interface CreateAuditLogParams {
   resourceId?: string | null;
   metadata?: Record<string, any>;
 }
+

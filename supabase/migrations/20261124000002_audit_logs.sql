@@ -47,3 +47,4 @@ CREATE POLICY "Allow insert audit logs" ON public.audit_logs
 
 -- Permissions
 GRANT ALL ON TABLE public.audit_logs TO anon, authenticated, service_role;
+
