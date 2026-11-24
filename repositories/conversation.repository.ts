@@ -212,6 +212,23 @@ export class ConversationRepository {
     }
   }
 
+  /**
+   * Updates message metadata (e.g. for user feedback)
+   */
+  static async updateMessageMetadata(
+    messageId: string,
+    metadata: Record<string, any>
+  ): Promise<void> {
+    const { error } = await this.db
+      .from("messages")
+      .update({ metadata })
+      .eq("id", messageId);
+
+    if (error) {
+      throw new Error(`Failed to update message metadata: ${error.message}`);
+    }
+  }
+
   private static mapConversation(row: any): ConversationItem {
     return {
       id: row.id,

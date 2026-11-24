@@ -16,6 +16,8 @@ import {
   Copy,
   Check,
   X,
+  ThumbsUp,
+  ThumbsDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +34,7 @@ export default function ChatPage() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeCitation, setActiveCitation] = useState<MessageCitation | null>(null);
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const [msgFeedback, setMsgFeedback] = useState<Record<string, "thumbs_up" | "thumbs_down">>({});
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
@@ -78,6 +81,7 @@ export default function ChatPage() {
 
     window.addEventListener("workspace-changed", handleWorkspaceChanged);
     return () => window.removeEventListener("workspace-changed", handleWorkspaceChanged);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const loadConversations = async (workspaceId: string) => {
@@ -215,6 +219,20 @@ export default function ChatPage() {
     navigator.clipboard.writeText(text);
     setCopiedMessageId(messageId);
     setTimeout(() => setCopiedMessageId(null), 2000);
+  };
+
+  const handleFeedback = async (messageId: string, rating: "thumbs_up" | "thumbs_down") => {
+    if (!activeWorkspace) return;
+    setMsgFeedback((prev) => ({ ...prev, [messageId]: rating }));
+    try {
+      await fetch(`/api/workspaces/${activeWorkspace.id}/chat/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ messageId, rating }),
+      });
+    } catch (err) {
+      console.error("Failed to submit feedback", err);
+    }
   };
 
   const promptSuggestions = [
@@ -431,6 +449,34 @@ export default function ChatPage() {
                             </>
                           )}
                         </Button>
+
+                        <div className="h-3 w-[1px] bg-border mx-0.5" />
+
+                        <button
+                          type="button"
+                          onClick={() => handleFeedback(msg.id, "thumbs_up")}
+                          className={`p-1 rounded hover:bg-muted transition-colors ${
+                            msgFeedback[msg.id] === "thumbs_up"
+                              ? "text-emerald-500 bg-emerald-500/10"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                          title="Accurate and grounded"
+                        >
+                          <ThumbsUp className="h-3 w-3" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => handleFeedback(msg.id, "thumbs_down")}
+                          className={`p-1 rounded hover:bg-muted transition-colors ${
+                            msgFeedback[msg.id] === "thumbs_down"
+                              ? "text-rose-500 bg-rose-500/10"
+                              : "text-muted-foreground hover:text-foreground"
+                          }`}
+                          title="Inaccurate or unhelpful"
+                        >
+                          <ThumbsDown className="h-3 w-3" />
+                        </button>
                       </div>
                     )}
                   </div>

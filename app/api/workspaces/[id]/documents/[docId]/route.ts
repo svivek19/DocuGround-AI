@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { DocumentService } from "@/services/document.service";
+import { AuditService } from "@/services/audit.service";
 
 export async function DELETE(
   req: NextRequest,
@@ -11,6 +12,15 @@ export async function DELETE(
     const { id: workspaceId, docId } = await params;
 
     await DocumentService.deleteDocument(workspaceId, user.id, docId);
+
+    AuditService.track({
+      workspaceId,
+      actorId: user.id,
+      action: "DOCUMENT_DELETE",
+      resourceType: "document",
+      resourceId: docId,
+    }).catch(() => {});
+
     return NextResponse.json({ message: "Document deleted successfully" });
   } catch (error: any) {
     const status = error.message.includes("Access denied")

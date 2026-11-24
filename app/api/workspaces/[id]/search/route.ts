@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { WorkspaceRepository } from "@/repositories/workspace.repository";
 import { ChunkRepository } from "@/repositories/chunk.repository";
 import { EmbeddingService } from "@/services/embedding.service";
+import { RateLimiterService } from "@/services/rate-limit.service";
 import { SearchQuerySchema } from "@/schemas/chunks";
 import { hasPermission } from "@/lib/auth/rbac";
 
@@ -20,6 +21,22 @@ export async function POST(
       return NextResponse.json(
         { error: "Access denied: You do not have permission to search documents" },
         { status: 403 }
+      );
+    }
+
+    // 2. Check rate limit
+    const rateCheck = RateLimiterService.check(`${workspaceId}:${user.id}`, "search");
+    if (!rateCheck.success) {
+      return NextResponse.json(
+        { error: `Search rate limit exceeded. Please retry in ${rateCheck.resetInSeconds} seconds.` },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": rateCheck.resetInSeconds.toString(),
+            "X-RateLimit-Limit": rateCheck.limit.toString(),
+            "X-RateLimit-Remaining": rateCheck.remaining.toString(),
+          },
+        }
       );
     }
 

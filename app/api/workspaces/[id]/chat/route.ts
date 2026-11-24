@@ -3,6 +3,8 @@ import { requireUser } from "@/lib/auth/session";
 import { WorkspaceRepository } from "@/repositories/workspace.repository";
 import { ConversationRepository } from "@/repositories/conversation.repository";
 import { RAGService } from "@/services/rag.service";
+import { RateLimiterService } from "@/services/rate-limit.service";
+import { AuditService } from "@/services/audit.service";
 import { hasPermission } from "@/lib/auth/rbac";
 import { z } from "zod";
 
@@ -28,14 +30,29 @@ export async function POST(
       );
     }
 
-    // 2. Parse and validate body
+    // 2. Check rate limit (sliding window per user/workspace)
+    const rateCheck = RateLimiterService.check(`${workspaceId}:${user.id}`, "chat");
+    if (!rateCheck.success) {
+      return NextResponse.json(
+        { error: `Too many chat requests. Please retry in ${rateCheck.resetInSeconds} seconds.` },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": rateCheck.resetInSeconds.toString(),
+            "X-RateLimit-Limit": rateCheck.limit.toString(),
+            "X-RateLimit-Remaining": rateCheck.remaining.toString(),
+          },
+        }
+      );
+    }
+
+    // 3. Parse and validate body
     const body = await req.json();
     const validated = ChatRequestSchema.parse(body);
 
-    // 3. Resolve or create conversation thread
+    // 4. Resolve or create conversation thread
     let conversationId = validated.conversationId;
     if (!conversationId) {
-      // Auto-generate title from first 40 chars of question
       const autoTitle =
         validated.question.length > 40
           ? validated.question.substring(0, 40) + "..."
@@ -48,7 +65,6 @@ export async function POST(
       );
       conversationId = newConv.id;
     } else {
-      // Verify conversation belongs to user & workspace
       const conv = await ConversationRepository.getConversation(workspaceId, conversationId);
       if (!conv || conv.userId !== user.id) {
         return NextResponse.json(
@@ -58,13 +74,26 @@ export async function POST(
       }
     }
 
-    // 4. Run Grounded RAG Generation
+    // 5. Run Grounded RAG Generation
     const result = await RAGService.askQuestion({
       workspaceId,
       conversationId,
       userId: user.id,
       question: validated.question,
     });
+
+    // 6. Record audit log asynchronously
+    AuditService.track({
+      workspaceId,
+      actorId: user.id,
+      action: "CHAT_QUERY",
+      resourceType: "conversation",
+      resourceId: conversationId,
+      metadata: {
+        citationCount: result.citations.length,
+        questionLength: validated.question.length,
+      },
+    }).catch(() => {});
 
     return NextResponse.json({
       conversationId,
