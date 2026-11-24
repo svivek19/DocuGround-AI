@@ -111,5 +111,85 @@ describe("RAGService", () => {
     expect(result.citations[0].documentName).toBe("api-security-policy.pdf");
     expect(result.citations[0].pageNumber).toBe(1);
   });
+
+  it("gracefully falls back to secondary model if primary model returns 404", async () => {
+    vi.spyOn(ConversationRepository, "createMessage").mockImplementation(async (input) => ({
+      id: "msg-1",
+      conversationId: input.conversationId,
+      workspaceId: input.workspaceId,
+      role: input.role,
+      content: input.content,
+      metadata: {},
+      createdAt: new Date().toISOString(),
+    }));
+
+    vi.spyOn(EmbeddingService, "generateEmbedding").mockResolvedValue(new Array(768).fill(0.1));
+    vi.spyOn(ChunkRepository, "matchSimilarChunks").mockResolvedValue([
+      {
+        id: "chunk-1",
+        documentId: "doc-1",
+        workspaceId,
+        chunkIndex: 0,
+        content: "Database pool max size is 50 connections.",
+        pageNumber: 2,
+        similarity: 0.9,
+        metadata: {},
+      },
+    ]);
+
+    vi.spyOn(DocumentRepository, "getById").mockResolvedValue({
+      id: "doc-1",
+      workspaceId,
+      uploadedBy: userId,
+      filename: "architecture-spec.pdf",
+      storagePath: "test/path",
+      mimeType: "application/pdf",
+      fileSize: 1000,
+      checksum: null,
+      status: "COMPLETED",
+      errorMessage: null,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    vi.spyOn(ConversationRepository, "createCitations").mockResolvedValue(undefined);
+
+    // First call returns 404 (model not found), second call returns 200 (fallback model)
+    let callCount = 0;
+    global.fetch = vi.fn().mockImplementation(async () => {
+      callCount++;
+      if (callCount === 1) {
+        return {
+          ok: false,
+          status: 404,
+          text: async () => JSON.stringify({ error: { message: "models/gemini-2.5-flash-lite is no longer available" } }),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: "The max pool size is 50 connections [1]." }],
+              },
+            },
+          ],
+        }),
+      };
+    });
+
+    const result = await RAGService.askQuestion({
+      workspaceId,
+      conversationId,
+      userId,
+      question: "What is the db pool size?",
+    });
+
+    expect(callCount).toBeGreaterThanOrEqual(2);
+    expect(result.assistantMessage.content).toContain("50 connections");
+    expect(result.citations).toHaveLength(1);
+  });
 });
 

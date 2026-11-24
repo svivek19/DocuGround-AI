@@ -18,9 +18,9 @@ export interface RAGAnswerResult {
 }
 
 export class RAGService {
-  // Use lightest, fast, free-tier friendly model
+  // Use lightest, fast, free-tier friendly model (Gemini 3.5 Flash Lite)
   private static readonly DEFAULT_CHAT_MODEL =
-    process.env.GEMINI_CHAT_MODEL;
+    process.env.GEMINI_CHAT_MODEL || "gemini-3.5-flash-lite";
   private static readonly MATCH_THRESHOLD = 0.3;
   private static readonly TOP_K_CHUNKS = 5;
 
@@ -113,38 +113,12 @@ STRICT INSTRUCTIONS:
 DOCUMENTATION CONTEXT:
 ${contextBlocks}`;
 
-    // 7. Call lightweight Gemini model (free tier optimized)
+    // 7. Call lightweight Gemini model (free tier optimized with automatic fallback)
     const apiKey = this.getApiKey();
-    const model = this.DEFAULT_CHAT_MODEL;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-
-    const response = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: `${systemPrompt}\n\nUSER QUESTION: ${question}` },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.2,
-          maxOutputTokens: 1024,
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      const errText = await response.text();
-      throw new Error(`Gemini Chat API error (HTTP ${response.status}): ${errText}`);
-    }
-
-    const data = await response.json();
-    const assistantText =
-      data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
-      "I was unable to generate an answer from the provided documentation.";
+    const assistantText = await this.callGeminiChat(
+      apiKey,
+      `${systemPrompt}\n\nUSER QUESTION: ${question}`
+    );
 
     // 8. Persist assistant message
     const assistantMessage = await ConversationRepository.createMessage({
@@ -191,5 +165,66 @@ ${contextBlocks}`;
       },
       citations,
     };
+  }
+
+  /**
+   * Dispatches generation request to Gemini with graceful multi-model fallback on 404
+   */
+  private static async callGeminiChat(
+    apiKey: string,
+    prompt: string
+  ): Promise<string> {
+    const candidateModels = [
+      process.env.GEMINI_CHAT_MODEL,
+      "gemini-3.5-flash-lite",
+      "gemini-flash-lite-latest",
+      "gemini-3.5-flash",
+    ].filter(Boolean) as string[];
+
+    const modelsToTry = Array.from(new Set(candidateModels));
+    let lastError: Error | null = null;
+
+    for (const model of modelsToTry) {
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.2,
+              maxOutputTokens: 1024,
+            },
+          }),
+        });
+
+        if (response.ok) {
+          const data = await response.json();
+          return (
+            data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
+            "I was unable to generate an answer from the provided documentation."
+          );
+        }
+
+        const errText = await response.text();
+        lastError = new Error(`Gemini Chat API error (HTTP ${response.status}) on model ${model}: ${errText}`);
+
+        // If 404 (model sunset/unavailable to new keys), failover to next modern model
+        if (response.status === 404) {
+          console.warn(`[RAGService] Model ${model} returned 404, falling back to next available model...`);
+          continue;
+        }
+
+        throw lastError;
+      } catch (err: any) {
+        if (err.message?.includes("HTTP 404")) {
+          continue;
+        }
+        throw err;
+      }
+    }
+
+    throw lastError || new Error("Failed to generate response from Gemini API");
   }
 }
