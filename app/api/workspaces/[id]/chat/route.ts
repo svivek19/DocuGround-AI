@@ -6,6 +6,8 @@ import { RAGService } from "@/services/rag.service";
 import { RateLimiterService } from "@/services/rate-limit.service";
 import { AuditService } from "@/services/audit.service";
 import { hasPermission } from "@/lib/auth/rbac";
+import { getOrCreateRequestId, logger } from "@/lib/observability/logger";
+import { metrics } from "@/lib/observability/metrics";
 import { z } from "zod";
 
 const ChatRequestSchema = z.object({
@@ -17,9 +19,15 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const startedAt = Date.now();
+  const requestId = getOrCreateRequestId(req.headers);
+  const route = "/api/workspaces/[id]/chat";
+  let reqLogger = logger.child({ requestId, route, method: "POST" });
+
   try {
     const user = await requireUser();
     const { id: workspaceId } = await params;
+    reqLogger = reqLogger.child({ userId: user.id, workspaceId });
 
     // 1. Authorize workspace membership
     const member = await WorkspaceRepository.findMember(workspaceId, user.id);
@@ -121,7 +129,14 @@ export async function POST(
                 streamed: true,
               },
             }).catch(() => {});
+
+            const durationMs = Date.now() - startedAt;
+            metrics.recordApiRequest(route, 200, durationMs);
+            reqLogger.info("api.request.completed", { statusCode: 200, durationMs, streamed: true });
           } catch (err: any) {
+            const durationMs = Date.now() - startedAt;
+            metrics.recordApiRequest(route, 500, durationMs);
+            reqLogger.error("api.stream.failed", { statusCode: 500, durationMs, error: err });
             controller.enqueue(
               encoder.encode(`event: error\ndata: ${JSON.stringify({ error: err.message })}\n\n`)
             );
@@ -135,6 +150,7 @@ export async function POST(
           "Content-Type": "text/event-stream; charset=utf-8",
           "Cache-Control": "no-cache, no-transform",
           Connection: "keep-alive",
+          "X-Request-Id": requestId,
         },
       });
     }
@@ -160,24 +176,36 @@ export async function POST(
       },
     }).catch(() => {});
 
-    return NextResponse.json({
-      conversationId,
-      userMessage: result.userMessage,
-      assistantMessage: result.assistantMessage,
-      citations: result.citations,
-    });
+    const durationMs = Date.now() - startedAt;
+    metrics.recordApiRequest(route, 200, durationMs);
+    reqLogger.info("api.request.completed", { statusCode: 200, durationMs, streamed: false });
+
+    return NextResponse.json(
+      {
+        conversationId,
+        userMessage: result.userMessage,
+        assistantMessage: result.assistantMessage,
+        citations: result.citations,
+      },
+      { headers: { "X-Request-Id": requestId } }
+    );
   } catch (error: any) {
+    const durationMs = Date.now() - startedAt;
     if (error.name === "ZodError") {
+      metrics.recordApiRequest(route, 400, durationMs);
+      reqLogger.warn("api.request.validation_error", { statusCode: 400, durationMs });
       return NextResponse.json(
         { error: "Validation error", details: error.errors },
-        { status: 400 }
+        { status: 400, headers: { "X-Request-Id": requestId } }
       );
     }
 
     const status = error.message?.includes("Access denied") ? 403 : 500;
+    metrics.recordApiRequest(route, status, durationMs);
+    reqLogger.error("api.request.failed", { statusCode: status, durationMs, error });
     return NextResponse.json(
       { error: error.message || "Failed to process chat query" },
-      { status }
+      { status, headers: { "X-Request-Id": requestId } }
     );
   }
 }

@@ -1,3 +1,6 @@
+import { logger } from "@/lib/observability/logger";
+import { metrics } from "@/lib/observability/metrics";
+
 export interface EmbeddingOptions {
   model?: string;
   outputDimensionality?: number;
@@ -46,6 +49,13 @@ export class EmbeddingService {
           throw err;
         }
 
+        logger.warn("gemini.embed.retry", {
+          provider: "gemini",
+          attempt,
+          isRateLimit,
+          error: err,
+        });
+
         // Exponential backoff with jitter (1s, 2s, 4s...)
         const delay = Math.pow(2, attempt) * 1000 + Math.random() * 500;
         await new Promise((resolve) => setTimeout(resolve, delay));
@@ -70,6 +80,7 @@ export class EmbeddingService {
       options.outputDimensionality || this.DEFAULT_DIMENSION;
 
     return this.executeWithRetry(async () => {
+      const startedAt = Date.now();
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:embedContent?key=${apiKey}`;
       const response = await fetch(url, {
         method: "POST",
@@ -81,13 +92,19 @@ export class EmbeddingService {
         }),
       });
 
+      const durationMs = Date.now() - startedAt;
       if (!response.ok) {
+        metrics.recordLlmCall("gemini", model, "embed", durationMs, {
+          isError: true,
+          isQuotaError: response.status === 429,
+        });
         const errorBody = await response.text();
         throw new Error(
           `Gemini Embed API error (HTTP ${response.status}): ${errorBody}`
         );
       }
 
+      metrics.recordLlmCall("gemini", model, "embed", durationMs);
       const data = await response.json();
       const values = data.embedding?.values;
       if (!values || !Array.isArray(values)) {

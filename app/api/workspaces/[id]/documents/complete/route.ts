@@ -2,25 +2,44 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth/session";
 import { DocumentService } from "@/services/document.service";
 import { CompleteDocumentUploadSchema } from "@/schemas/documents";
+import { getOrCreateRequestId, logger } from "@/lib/observability/logger";
+import { metrics } from "@/lib/observability/metrics";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const startedAt = Date.now();
+  const requestId = getOrCreateRequestId(req.headers);
+  const route = "/api/workspaces/[id]/documents/complete";
+  let reqLogger = logger.child({ requestId, route, method: "POST" });
+
   try {
     const user = await requireUser();
     const { id: workspaceId } = await params;
+    reqLogger = reqLogger.child({ userId: user.id, workspaceId });
 
     const body = await req.json();
     const validated = CompleteDocumentUploadSchema.parse(body);
 
     const document = await DocumentService.completeUpload(workspaceId, user.id, validated);
-    return NextResponse.json({ document });
+    const durationMs = Date.now() - startedAt;
+    metrics.recordApiRequest(route, 200, durationMs);
+    reqLogger.info("api.request.completed", {
+      statusCode: 200,
+      durationMs,
+      documentId: document.id,
+    });
+
+    return NextResponse.json({ document }, { headers: { "X-Request-Id": requestId } });
   } catch (error: any) {
+    const durationMs = Date.now() - startedAt;
     if (error.name === "ZodError") {
+      metrics.recordApiRequest(route, 400, durationMs);
+      reqLogger.warn("api.request.validation_error", { statusCode: 400, durationMs });
       return NextResponse.json(
         { error: "Validation error", details: error.errors },
-        { status: 400 }
+        { status: 400, headers: { "X-Request-Id": requestId } }
       );
     }
     const status = error.message.includes("Access denied")
@@ -28,7 +47,12 @@ export async function POST(
       : error.message.includes("not found")
       ? 404
       : 500;
-    return NextResponse.json({ error: error.message }, { status });
+    metrics.recordApiRequest(route, status, durationMs);
+    reqLogger.error("api.request.failed", { statusCode: status, durationMs, error });
+    return NextResponse.json(
+      { error: error.message },
+      { status, headers: { "X-Request-Id": requestId } }
+    );
   }
 }
 

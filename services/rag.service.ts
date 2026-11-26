@@ -2,6 +2,8 @@ import { ChunkRepository } from "@/repositories/chunk.repository";
 import { ConversationRepository } from "@/repositories/conversation.repository";
 import { DocumentRepository } from "@/repositories/document.repository";
 import { EmbeddingService } from "./embedding.service";
+import { logger } from "@/lib/observability/logger";
+import { metrics } from "@/lib/observability/metrics";
 import { ChatMessage, CreateCitationInput, MessageCitation } from "@/types/chat";
 
 export interface AskQuestionInput {
@@ -292,6 +294,7 @@ ${contextBlocks}`;
     let streamSuccess = false;
 
     for (const model of modelsToTry) {
+      const startedAt = Date.now();
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse&key=${apiKey}`;
         const response = await fetch(url, {
@@ -311,6 +314,13 @@ ${contextBlocks}`;
         });
 
         if (!response.ok) {
+          const durationMs = Date.now() - startedAt;
+          const isQuotaError = response.status === 429;
+          metrics.recordLlmCall("gemini", model, "stream", durationMs, {
+            isError: true,
+            isQuotaError,
+            fallback: response.status === 404,
+          });
           if (response.status === 404) continue;
           throw new Error(`Gemini Stream API error (HTTP ${response.status})`);
         }
@@ -320,6 +330,7 @@ ${contextBlocks}`;
 
         const decoder = new TextDecoder();
         let buffer = "";
+        let totalTokens = 0;
 
         while (true) {
           const { done, value } = await reader.read();
@@ -341,6 +352,9 @@ ${contextBlocks}`;
                     fullText += delta;
                     callbacks.onDelta(delta);
                   }
+                  if (parsed.usageMetadata?.totalTokenCount) {
+                    totalTokens = parsed.usageMetadata.totalTokenCount;
+                  }
                 } catch {
                   // Ignore partial json parse errors
                 }
@@ -349,6 +363,15 @@ ${contextBlocks}`;
           }
         }
 
+        const durationMs = Date.now() - startedAt;
+        metrics.recordLlmCall("gemini", model, "stream", durationMs, { totalTokens });
+        logger.info("gemini.stream.completed", {
+          provider: "gemini",
+          model,
+          workspaceId,
+          durationMs,
+          totalTokens,
+        });
         streamSuccess = true;
         break;
       } catch (err: any) {
@@ -423,6 +446,7 @@ ${contextBlocks}`;
     let lastError: Error | null = null;
 
     for (const model of modelsToTry) {
+      const startedAt = Date.now();
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
         const response = await fetch(url, {
@@ -437,20 +461,40 @@ ${contextBlocks}`;
           }),
         });
 
+        const durationMs = Date.now() - startedAt;
         if (response.ok) {
           const data = await response.json();
+          const totalTokens = data.usageMetadata?.totalTokenCount || 0;
+          metrics.recordLlmCall("gemini", model, "chat", durationMs, { totalTokens });
+          logger.info("gemini.chat.completed", {
+            provider: "gemini",
+            model,
+            durationMs,
+            totalTokens,
+          });
           return (
             data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ||
             "I was unable to generate an answer from the provided documentation."
           );
         }
 
+        const isQuotaError = response.status === 429;
+        metrics.recordLlmCall("gemini", model, "chat", durationMs, {
+          isError: true,
+          isQuotaError,
+          fallback: response.status === 404,
+        });
+
         const errText = await response.text();
         lastError = new Error(`Gemini Chat API error (HTTP ${response.status}) on model ${model}: ${errText}`);
 
         // If 404 (model sunset/unavailable to new keys), failover to next modern model
         if (response.status === 404) {
-          console.warn(`[RAGService] Model ${model} returned 404, falling back to next available model...`);
+          logger.warn("gemini.chat.model_fallback", {
+            provider: "gemini",
+            model,
+            statusCode: 404,
+          });
           continue;
         }
 

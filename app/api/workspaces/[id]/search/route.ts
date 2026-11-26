@@ -6,14 +6,22 @@ import { EmbeddingService } from "@/services/embedding.service";
 import { RateLimiterService } from "@/services/rate-limit.service";
 import { SearchQuerySchema } from "@/schemas/chunks";
 import { hasPermission } from "@/lib/auth/rbac";
+import { getOrCreateRequestId, logger } from "@/lib/observability/logger";
+import { metrics } from "@/lib/observability/metrics";
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const startedAt = Date.now();
+  const requestId = getOrCreateRequestId(req.headers);
+  const route = "/api/workspaces/[id]/search";
+  let reqLogger = logger.child({ requestId, route, method: "POST" });
+
   try {
     const user = await requireUser();
     const { id: workspaceId } = await params;
+    reqLogger = reqLogger.child({ userId: user.id, workspaceId });
 
     // 1. Authorize: user must belong to workspace with documents:read permission
     const member = await WorkspaceRepository.findMember(workspaceId, user.id);
@@ -55,23 +63,39 @@ export async function POST(
       matchCount: validated.matchCount,
     });
 
-    return NextResponse.json({
-      query: validated.query,
-      results,
-      count: results.length,
+    const durationMs = Date.now() - startedAt;
+    metrics.recordApiRequest(route, 200, durationMs);
+    reqLogger.info("api.request.completed", {
+      statusCode: 200,
+      durationMs,
+      resultCount: results.length,
     });
+
+    return NextResponse.json(
+      {
+        query: validated.query,
+        results,
+        count: results.length,
+      },
+      { headers: { "X-Request-Id": requestId } }
+    );
   } catch (error: any) {
+    const durationMs = Date.now() - startedAt;
     if (error.name === "ZodError") {
+      metrics.recordApiRequest(route, 400, durationMs);
+      reqLogger.warn("api.request.validation_error", { statusCode: 400, durationMs });
       return NextResponse.json(
         { error: "Validation error", details: error.errors },
-        { status: 400 }
+        { status: 400, headers: { "X-Request-Id": requestId } }
       );
     }
 
     const status = error.message?.includes("Access denied") ? 403 : 500;
+    metrics.recordApiRequest(route, status, durationMs);
+    reqLogger.error("api.request.failed", { statusCode: status, durationMs, error });
     return NextResponse.json(
       { error: error.message || "Failed to execute semantic search" },
-      { status }
+      { status, headers: { "X-Request-Id": requestId } }
     );
   }
 }

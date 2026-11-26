@@ -1,6 +1,9 @@
+import { randomUUID } from "crypto";
 import { DocumentRepository } from "@/repositories/document.repository";
 import { ChunkRepository } from "@/repositories/chunk.repository";
 import { MemberRepository } from "@/repositories/member.repository";
+import { logger } from "@/lib/observability/logger";
+import { metrics } from "@/lib/observability/metrics";
 import { ExtractionService } from "./extraction.service";
 import { ChunkingService } from "./chunking.service";
 import { EmbeddingService } from "./embedding.service";
@@ -22,6 +25,10 @@ export class IngestionService {
     workspaceId: string,
     documentId: string
   ): Promise<DocumentItem> {
+    const jobId = randomUUID();
+    const startedAt = Date.now();
+    const jobLogger = logger.child({ jobId, workspaceId, documentId });
+
     const doc = await DocumentRepository.getById(workspaceId, documentId);
     if (!doc) {
       throw new Error(`Document ${documentId} not found in workspace ${workspaceId}`);
@@ -30,6 +37,11 @@ export class IngestionService {
     if (doc.status === "DELETING") {
       throw new Error("Document is being deleted, skipping ingestion.");
     }
+
+    jobLogger.info("ingestion.started", {
+      userId: doc.uploadedBy || undefined,
+      mimeType: doc.mimeType,
+    });
 
     // Step 1: Transition to PROCESSING
     await DocumentRepository.updateStatus(workspaceId, documentId, "PROCESSING");
@@ -87,10 +99,23 @@ export class IngestionService {
         }
       );
 
+      const durationMs = Date.now() - startedAt;
+      metrics.recordJobRun("document_ingestion", "completed", durationMs);
+      jobLogger.info("ingestion.completed", {
+        durationMs,
+        chunksCount: chunks.length,
+        totalPages: extracted.totalPages,
+      });
+
       return completed;
     } catch (err: any) {
+      const durationMs = Date.now() - startedAt;
       const errorMessage = err?.message || "Unknown error during document ingestion";
-      console.error(`[Ingestion Pipeline] Document ${documentId} failed:`, errorMessage);
+      metrics.recordJobRun("document_ingestion", "failed", durationMs);
+      jobLogger.error("ingestion.failed", {
+        durationMs,
+        error: err,
+      });
 
       // Mark document FAILED
       await DocumentRepository.updateStatus(

@@ -364,13 +364,13 @@ phrase or concept contained in that document and see matching passages.
 
 ### Sprint 3 exit checklist
 
--   [ ] Inngest event and handler
--   [ ] Text extraction for supported formats
--   [ ] Deterministic chunking
--   [ ] Embedding provider abstraction
--   [ ] Vector storage
--   [ ] Workspace-scoped semantic search
--   [ ] Retry and reprocessing workflow
+-   [ ] Inngest event and handler *(currently processed inline via `IngestionService`)*
+-   [x] Text extraction for supported formats
+-   [x] Deterministic chunking
+-   [x] Embedding provider abstraction
+-   [x] Vector storage
+-   [x] Workspace-scoped semantic search
+-   [x] Retry and reprocessing workflow
 -   [ ] Retrieval evaluation examples
 
 ------------------------------------------------------------------------
@@ -475,12 +475,12 @@ see the saved conversation.
 
 ### Sprint 4 exit checklist
 
--   [ ] Gemini server integration
--   [ ] RAG orchestration
--   [ ] Citation validation
--   [ ] Conversation and message persistence
--   [ ] Chat UI and streaming/error states
--   [ ] Feedback capture
+-   [x] Gemini server integration
+-   [x] RAG orchestration
+-   [x] Citation validation
+-   [x] Conversation and message persistence
+-   [x] Chat UI and streaming/error states
+-   [x] Feedback capture
 -   [ ] Initial RAG evaluation dataset
 
 ------------------------------------------------------------------------
@@ -596,11 +596,11 @@ monitoring.
 
 ### Sprint 5 exit checklist
 
--   [ ] Rate limits and usage quotas
+-   [x] Rate limits and usage quotas
 -   [ ] Idempotency and retry hardening
 -   [ ] Optional tenant-safe cache
--   [ ] Audit logs
--   [ ] Monitoring and structured logs
+-   [x] Audit logs
+-   [x] Monitoring and structured logs
 -   [ ] Query and vector-search benchmarks
 -   [ ] Security review and negative tests
 
@@ -692,10 +692,10 @@ public technical documentation.
 
 ### Sprint 6 exit checklist
 
--   [ ] Unit/integration/E2E tests
+-   [ ] Unit/integration/E2E tests *(13 Vitest suites / 75 unit & auth tests done; Playwright E2E pending)*
 -   [ ] Security and load tests
 -   [ ] Production deployment
--   [ ] CI/CD
+-   [x] CI/CD
 -   [ ] README and architecture diagrams
 -   [ ] Demo recording
 -   [ ] Interview notes
