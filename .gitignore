@@ -28,3 +28,6 @@
 *.tsbuildinfo
 next-env.d.ts
 
+# Demo video intermediate frames/work assets
+brag-output/work/
+

@@ -697,8 +697,8 @@ public technical documentation.
 -   [ ] Production deployment
 -   [x] CI/CD
 -   [x] README and architecture diagrams
--   [ ] Demo recording
--   [ ] Interview notes
+-   [x] Demo recording
+-   [x] Interview notes
 -   [ ] Release tag
 
 ------------------------------------------------------------------------

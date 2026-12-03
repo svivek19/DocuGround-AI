@@ -1,0 +1,2 @@
+DocuGround AI turns team PDFs and markdown docs into a tenant-isolated knowledge base with pgvector search, streaming Gemini answers, inline citations, and full audit logging. Ask your docs—get answers with proof.
+

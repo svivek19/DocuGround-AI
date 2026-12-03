@@ -1,22 +1,31 @@
-# DocuGround AI — Multi-Tenant AI Engineering Knowledge Platform
+# DocuGround AI
 
-> **Ask your docs. Get answers with proof.**
+**Ask your docs. Get answers with proof.**
 
-DocuGround AI is a multi-tenant B2B AI knowledge platform featuring database-enforced tenant isolation (PostgreSQL Row Level Security), Clerk authentication, pgvector semantic search, grounded Gemini RAG responses with inline citations, real-time SSE streaming, and full audit & observability instrumentation.
+DocuGround AI is a multi-tenant AI engineering knowledge platform featuring database-enforced tenant isolation (PostgreSQL Row Level Security), Clerk authentication, pgvector semantic search, grounded Gemini RAG responses with inline citations, real-time SSE streaming, and full audit and observability instrumentation.
 
 ---
 
-## 🛠️ Stack & Architecture
+## Product Demo
 
-- **Framework:** Next.js 15 App Router, React 18, TypeScript (Strict), Tailwind CSS
-- **Authentication:** Clerk (`clerkMiddleware`, `auth()`, `currentUser()`, Svix webhook sync)
-- **Database & Vector Search:** Supabase PostgreSQL + `pgvector` (768-dim cosine similarity) + Supabase Storage
-- **AI / RAG:** Google Gemini (`gemini-3.5-flash-lite` with multi-model failover + `:streamGenerateContent?alt=sse`, `gemini-embedding-001`)
-- **RBAC:** 4-tier workspace role hierarchy (`OWNER`, `ADMIN`, `MEMBER`, `VIEWER`) enforced at both API/service and database layers
-- **Reliability & Observability:** Sliding-window rate limiting, idempotency deduplication, tenant-scoped retrieval cache, structured JSON logging with automatic secret redaction, and `/api/health` metrics
-- **Testing & CI:** Vitest unit, security, reliability, and RAG evaluation suites + GitHub Actions CI (`lint`, `type-check`, `test`, `build`)
+![DocuGround AI Demo](docs/assets/demo.gif)
 
-### System Architecture
+- Full 1080p launch video with audio: [brag-output/brag.mp4](brag-output/brag.mp4)
+
+---
+
+## Core Capabilities
+
+- **Multi-Tenant Workspaces & 4-Tier RBAC:** Database-enforced Row Level Security (`OWNER`, `ADMIN`, `MEMBER`, `VIEWER`) with Last-Owner Protection and email-based member invitations.
+- **Direct-to-Storage Document Pipeline:** Signed URL uploads for PDF, Markdown, and plain text, deterministic token-aware chunking, 768-dimensional Gemini embeddings, and an interactive Document Chunk Inspector Drawer.
+- **Grounded AI Assistant (SSE Streaming):** Semantic retrieval via `pgvector` with inline source citations (`[1]`, `[2]`), progressive token streaming, multi-model failover, and prompt-injection context guards.
+- **Governance, Reliability & Observability:** Workspace Audit Trail (`/settings/audit`), sliding-window rate limiting, `Idempotency-Key` deduplication, tenant-scoped retrieval caching, and structured JSON logging with automatic secret redaction.
+
+---
+
+## Architecture & System Design
+
+For a detailed breakdown of identity mapping, ingestion flows, prompt-injection defenses, and architectural trade-offs, see [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
 
 ```mermaid
 flowchart LR
@@ -45,9 +54,19 @@ erDiagram
 
 ---
 
-## 📁 Repository Structure
+## Tech Stack
 
-```
+- **Framework:** Next.js 15 App Router, React 18, TypeScript (Strict), Tailwind CSS
+- **Authentication:** Clerk (`clerkMiddleware`, `auth()`, `currentUser()`, Svix webhook sync)
+- **Database & Vector Search:** Supabase PostgreSQL + `pgvector` (768-dim cosine similarity) + Supabase Storage
+- **AI / RAG:** Google Gemini (`gemini-3.5-flash-lite` with multi-model failover + `:streamGenerateContent?alt=sse`, `gemini-embedding-001`)
+- **Testing & CI:** Vitest (17 suites, 93 tests) + GitHub Actions CI (`lint`, `type-check`, `test`, `build`)
+
+---
+
+## Repository Structure
+
+```text
 ├── app/
 │   ├── (dashboard)/               # Authenticated workspace pages (overview, documents, chat, settings, members, audit)
 │   └── api/
@@ -65,13 +84,13 @@ erDiagram
 ├── schemas/                       # Zod input validation schemas
 ├── services/                      # Business logic (ingestion, extraction, chunking, embedding, RAG, rate-limit, audit)
 ├── supabase/migrations/           # Ordered PostgreSQL DDL, pgvector RPC & RLS policies
-├── docs/                          # Schema guide, benchmarks, evaluation dataset & manual test guide
+├── docs/                          # System design, schema guide, benchmarks, evaluation dataset & test guide
 └── tests/                         # Vitest RBAC, tenant isolation, security, reliability, RAG & observability suites
 ```
 
 ---
 
-## 🚀 Local Development Setup
+## Local Development Setup
 
 ### 1. Prerequisites
 - Node.js >= 20.x
@@ -117,7 +136,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## 🧪 Verification & Quality Checks
+## Verification & Quality Checks
 
 ```bash
 npm run lint        # ESLint check
@@ -128,7 +147,7 @@ npm run build       # Production Next.js build verification
 
 ---
 
-## 🚢 Release & Rollback Notes
+## Release & Rollback Notes
 - **CI Gate:** `.github/workflows/ci.yml` runs lint, type-check, Vitest, and production build on every push and PR to `main`.
-- **Migrations:** Always apply forward SQL migrations before deploying new application code that references new tables or columns. Avoid destructive `DROP` migrations without a prior backup/rollback plan.
+- **Migrations:** Apply forward SQL migrations before deploying application code that references new tables or columns.
 - **Rollback:** Revert the Vercel deployment to the previous healthy build; keep additive database columns backward-compatible during rollouts.
