@@ -1,16 +1,47 @@
-# DocuGround AI --- Multi-Tenant AI Engineering Knowledge Platform
+# DocuGround AI — Multi-Tenant AI Engineering Knowledge Platform
 
-DocuGround AI is an enterprise-grade AI knowledge platform featuring database-enforced multi-tenant isolation, Clerk authentication, Supabase PostgreSQL, and granular Role-Based Access Control (RBAC).
+> **Ask your docs. Get answers with proof.**
+
+DocuGround AI is a multi-tenant B2B AI knowledge platform featuring database-enforced tenant isolation (PostgreSQL Row Level Security), Clerk authentication, pgvector semantic search, grounded Gemini RAG responses with inline citations, real-time SSE streaming, and full audit & observability instrumentation.
 
 ---
 
 ## 🛠️ Stack & Architecture
 
-- **Frontend / Framework:** Next.js 14 App Router, TypeScript (Strict), Tailwind CSS
-- **Authentication:** Clerk with server-side session verification (`clerkMiddleware`, `auth()`, `currentUser()`)
-- **Database & Isolation:** Supabase PostgreSQL with Row Level Security (RLS) & atomic database functions
-- **RBAC:** 4-tier role hierarchy (`OWNER`, `ADMIN`, `MEMBER`, `VIEWER`) enforced at API and database layers
-- **Testing:** Vitest for positive/negative authorization and cross-tenant isolation testing
+- **Framework:** Next.js 15 App Router, React 18, TypeScript (Strict), Tailwind CSS
+- **Authentication:** Clerk (`clerkMiddleware`, `auth()`, `currentUser()`, Svix webhook sync)
+- **Database & Vector Search:** Supabase PostgreSQL + `pgvector` (768-dim cosine similarity) + Supabase Storage
+- **AI / RAG:** Google Gemini (`gemini-3.5-flash-lite` with multi-model failover + `:streamGenerateContent?alt=sse`, `gemini-embedding-001`)
+- **RBAC:** 4-tier workspace role hierarchy (`OWNER`, `ADMIN`, `MEMBER`, `VIEWER`) enforced at both API/service and database layers
+- **Reliability & Observability:** Sliding-window rate limiting, idempotency deduplication, tenant-scoped retrieval cache, structured JSON logging with automatic secret redaction, and `/api/health` metrics
+- **Testing & CI:** Vitest unit, security, reliability, and RAG evaluation suites + GitHub Actions CI (`lint`, `type-check`, `test`, `build`)
+
+### System Architecture
+
+```mermaid
+flowchart LR
+  User["Browser (Next.js App Router)"] -->|Clerk JWT| Middleware["Clerk Middleware & RBAC"]
+  Middleware --> API["Thin Route Handlers (/api/workspaces/...)"]
+  API --> Services["Service Layer (Document, Ingestion, RAG, Audit, RateLimit)"]
+  Services --> Cache["Tenant Retrieval Cache & Idempotency Store"]
+  Services --> Repos["Repository Layer"]
+  Repos --> Supabase["Supabase PostgreSQL + pgvector + Storage"]
+  Services -->|Embed / Stream SSE| Gemini["Google Gemini API"]
+```
+
+### Entity Relationship Overview
+
+```mermaid
+erDiagram
+  users ||--o{ workspace_members : belongs_to
+  workspaces ||--o{ workspace_members : has
+  workspaces ||--o{ documents : owns
+  documents ||--o{ document_chunks : splits_into
+  workspaces ||--o{ conversations : contains
+  conversations ||--o{ messages : has
+  messages ||--o{ message_citations : grounds_with
+  workspaces ||--o{ audit_logs : records
+```
 
 ---
 
@@ -18,32 +49,24 @@ DocuGround AI is an enterprise-grade AI knowledge platform featuring database-en
 
 ```
 ├── app/
-│   ├── (dashboard)/
-│   │   ├── dashboard/page.tsx     # Workspace overview & RBAC visualizer
-│   │   └── layout.tsx             # App shell with persistent navigation
-│   ├── api/
-│   │   ├── health/route.ts        # Health check endpoint
-│   │   ├── workspaces/route.ts    # Workspaces listing & atomic creation
-│   │   ├── workspaces/[id]/...    # Tenant-checked workspace details
-│   │   └── webhooks/clerk/...     # Cryptographic user sync webhook
-│   ├── sign-in/[[...sign-in]]/    # Clerk Sign-In route
-│   ├── sign-up/[[...sign-up]]/    # Clerk Sign-Up route
-│   ├── layout.tsx                 # Root layout with ClerkProvider
-│   ├── page.tsx                   # Landing page
-│   └── globals.css                # Semantic B2B design system tokens
-├── components/
-│   ├── layout/app-shell.tsx       # Compact B2B navigation shell
-│   ├── ui/                        # Reusable UI components (button, card, input, badge, dialog)
-│   └── workspace/                 # Workspace switcher & creation modal
+│   ├── (dashboard)/               # Authenticated workspace pages (overview, documents, chat, settings, members, audit)
+│   └── api/
+│       ├── health/route.ts        # Health check + live API/LLM/job metrics snapshot
+│       ├── webhooks/clerk/        # Svix-verified Clerk user sync webhook
+│       └── workspaces/[id]/       # Tenant-scoped endpoints (documents, chunks, reprocess, search, chat, feedback, members, audit-logs)
+├── components/                    # UI primitives, app shell, document chunk drawer, chat, workspace modals
 ├── lib/
-│   ├── auth/                      # RBAC matrix & session verification helpers
-│   ├── supabase/                  # Supabase clients (client & service-role)
-│   └── utils.ts                   # Tailwind utility helpers
-├── repositories/                  # Clean database data access layer
-├── schemas/                       # Zod validation schemas
-├── services/                      # Business logic layer
-├── supabase/migrations/           # SQL DDL & Row Level Security policies
-└── tests/                         # Vitest RBAC, Tenant Isolation & API test suites
+│   ├── auth/                      # RBAC permission matrix & session helpers
+│   ├── cache/                     # Tenant-scoped semantic retrieval cache
+│   ├── observability/             # Structured JSON logger (with secret redaction) & metrics collector
+│   ├── reliability/               # Idempotency & in-flight request deduplication
+│   └── supabase/                  # Supabase client & service-role helpers
+├── repositories/                  # Data access layer (workspaces, members, documents, chunks, conversations, audit)
+├── schemas/                       # Zod input validation schemas
+├── services/                      # Business logic (ingestion, extraction, chunking, embedding, RAG, rate-limit, audit)
+├── supabase/migrations/           # Ordered PostgreSQL DDL, pgvector RPC & RLS policies
+├── docs/                          # Schema guide, benchmarks, evaluation dataset & manual test guide
+└── tests/                         # Vitest RBAC, tenant isolation, security, reliability, RAG & observability suites
 ```
 
 ---
@@ -55,68 +78,57 @@ DocuGround AI is an enterprise-grade AI knowledge platform featuring database-en
 - npm >= 10.x
 
 ### 2. Environment Variables
-Copy the example environment file:
 ```bash
 cp .env.example .env.local
 ```
 
-Configure your credentials:
+Configure the required keys in `.env.local`:
 ```env
 # Clerk Authentication
 NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_...
 CLERK_SECRET_KEY=sk_test_...
-NEXT_PUBLIC_CLERK_SIGN_IN_URL=/sign-in
-NEXT_PUBLIC_CLERK_SIGN_UP_URL=/sign-up
-NEXT_PUBLIC_CLERK_AFTER_SIGN_IN_URL=/dashboard
-NEXT_PUBLIC_CLERK_AFTER_SIGN_UP_URL=/dashboard
+CLERK_WEBHOOK_SECRET=whsec_...
 
 # Supabase
 NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
 SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+
+# Gemini AI
+GEMINI_API_KEY=your-gemini-api-key
+GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
+GEMINI_EMBEDDING_MODEL=gemini-embedding-001
 ```
 
-### 3. Database Migration
-Apply the database foundation migration located at:
-`supabase/migrations/20261122000001_foundation.sql` in your Supabase SQL Editor.
+### 3. Database Migrations
+Apply the migrations in `supabase/migrations/` in chronological order in your Supabase SQL Editor:
+1. `20261122000001_foundation.sql`
+2. `20261122000002_workspace_members_and_documents.sql`
+3. `20261123000001_document_chunks_and_vector_search.sql`
+4. `20261124000001_conversations_messages_and_citations.sql`
+5. `20261124000002_audit_logs.sql`
 
-### 4. Running the Development Server
+### 4. Run Locally
 ```bash
+npm install
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## 🧪 Verification & Automated Testing
+## 🧪 Verification & Quality Checks
 
-### Automated Test Suite
-Run the unit and tenant isolation tests:
 ```bash
-npm test
+npm run lint        # ESLint check
+npm run type-check  # TypeScript strict check
+npm test            # Vitest unit, security, reliability, RAG eval & observability suites
+npm run build       # Production Next.js build verification
 ```
-The test suite validates:
-1. **RBAC Matrix Tests (`tests/rbac.test.ts`):**
-   - OWNER permissions: full deletion, member role updates, workspace settings.
-   - ADMIN permissions: member invites, document operations, blocked from workspace deletion or managing OWNER.
-   - MEMBER permissions: read, upload, chat query, blocked from deletion or member management.
-   - VIEWER permissions: strict read-only and chat, blocked from all mutations.
-2. **Tenant Isolation Tests (`tests/workspace.test.ts`):**
-   - User from Workspace B is blocked when attempting to read Workspace A.
-   - User only receives workspaces they belong to.
-   - Atomic creator assignment as OWNER upon workspace creation.
-3. **Health Check Endpoint (`tests/health.test.ts`):**
-   - Confirms HTTP 200 and operational API status.
 
-### Manual Verification Checklist
-1. **Health Check:**
-   - Run `curl http://localhost:3000/api/health` → returns `{"status":"ok",...}`.
-2. **Unauthenticated API Access:**
-   - Run `curl -X GET http://localhost:3000/api/workspaces` → returns HTTP `401 Unauthorized`.
-3. **Workspace Creation & Switching:**
-   - Sign in via `/sign-in`.
-   - Open `/dashboard`.
-   - Click the Workspace Switcher in the top-left sidebar and select **"Create New Workspace"**.
-   - Enter name (e.g., `Core Platform`) and submit.
-   - Verify the workspace displays in the switcher with the role `OWNER`.
+---
 
+## 🚢 Release & Rollback Notes
+- **CI Gate:** `.github/workflows/ci.yml` runs lint, type-check, Vitest, and production build on every push and PR to `main`.
+- **Migrations:** Always apply forward SQL migrations before deploying new application code that references new tables or columns. Avoid destructive `DROP` migrations without a prior backup/rollback plan.
+- **Rollback:** Revert the Vercel deployment to the previous healthy build; keep additive database columns backward-compatible during rollouts.

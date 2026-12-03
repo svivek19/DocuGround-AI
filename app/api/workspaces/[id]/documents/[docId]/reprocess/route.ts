@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { DocumentService } from "@/services/document.service";
 import { getOrCreateRequestId, logger } from "@/lib/observability/logger";
 import { metrics } from "@/lib/observability/metrics";
+import { idempotencyStore } from "@/lib/reliability/idempotency";
 
 export async function POST(
   req: NextRequest,
@@ -17,18 +18,27 @@ export async function POST(
     const user = await requireUser();
     const { id: workspaceId, docId } = await params;
     reqLogger = reqLogger.child({ userId: user.id, workspaceId, documentId: docId });
+    const idempotencyKey = req.headers.get("idempotency-key");
 
-    const document = await DocumentService.reprocessDocument(
-      workspaceId,
-      user.id,
-      docId
+    const { result: document, replayed } = await idempotencyStore.execute(
+      `reprocess:${workspaceId}:${user.id}:${docId}`,
+      idempotencyKey,
+      () => DocumentService.reprocessDocument(workspaceId, user.id, docId)
     );
 
     const durationMs = Date.now() - startedAt;
     metrics.recordApiRequest(route, 200, durationMs);
-    reqLogger.info("api.request.completed", { statusCode: 200, durationMs });
+    reqLogger.info("api.request.completed", { statusCode: 200, durationMs, replayed });
 
-    return NextResponse.json({ document }, { headers: { "X-Request-Id": requestId } });
+    return NextResponse.json(
+      { document },
+      {
+        headers: {
+          "X-Request-Id": requestId,
+          ...(idempotencyKey ? { "X-Idempotency-Replayed": String(replayed) } : {}),
+        },
+      }
+    );
   } catch (error: any) {
     const durationMs = Date.now() - startedAt;
     const status = error.message.includes("Access denied")

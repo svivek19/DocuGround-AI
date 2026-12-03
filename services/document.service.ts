@@ -3,6 +3,7 @@ import { MemberRepository } from "@/repositories/member.repository";
 import { WorkspaceRepository } from "@/repositories/workspace.repository";
 import { IngestionService } from "./ingestion.service";
 import { hasPermission } from "@/lib/auth/rbac";
+import { retrievalCache } from "@/lib/cache/retrieval-cache";
 import {
   CompleteDocumentUploadInput,
   ListDocumentsQuery,
@@ -16,6 +17,7 @@ export class DocumentService {
    */
   private static sanitizeFilename(filename: string): string {
     return filename
+      .replace(/\.{2,}/g, "_")
       .replace(/[^a-zA-Z0-9._-]/g, "_")
       .replace(/_{2,}/g, "_")
       .substring(0, 150);
@@ -84,12 +86,19 @@ export class DocumentService {
       throw new Error("Document not found in this workspace");
     }
 
+    // Idempotent guard: avoid duplicate queuing or ingestion if already queued/processing/completed
+    if (doc.status === "QUEUED" || doc.status === "PROCESSING" || doc.status === "COMPLETED") {
+      return doc;
+    }
+
     // Idempotent transition to QUEUED
     const updated = await DocumentRepository.updateStatus(
       workspaceId,
       input.documentId,
       "QUEUED"
     );
+
+    retrievalCache.invalidateWorkspace(workspaceId);
 
     await MemberRepository.recordAuditLog(
       workspaceId,
@@ -126,11 +135,18 @@ export class DocumentService {
       throw new Error("Document not found in this workspace");
     }
 
+    // State guard: prevent duplicate concurrent worker runs
+    if (doc.status === "QUEUED" || doc.status === "PROCESSING") {
+      return doc;
+    }
+
     const queued = await DocumentRepository.updateStatus(
       workspaceId,
       documentId,
       "QUEUED"
     );
+
+    retrievalCache.invalidateWorkspace(workspaceId);
 
     // Asynchronously trigger ingestion
     IngestionService.processDocument(workspaceId, documentId).catch((err) => {
@@ -176,6 +192,7 @@ export class DocumentService {
 
     // 1. Mark as DELETING immediately so it drops out of search results
     await DocumentRepository.markDeleting(workspaceId, documentId);
+    retrievalCache.invalidateWorkspace(workspaceId);
 
     // 2. Cascade cleanup storage and database
     await DocumentRepository.deletePermanently(workspaceId, documentId);

@@ -4,6 +4,7 @@ import { DocumentService } from "@/services/document.service";
 import { CompleteDocumentUploadSchema } from "@/schemas/documents";
 import { getOrCreateRequestId, logger } from "@/lib/observability/logger";
 import { metrics } from "@/lib/observability/metrics";
+import { idempotencyStore } from "@/lib/reliability/idempotency";
 
 export async function POST(
   req: NextRequest,
@@ -21,17 +22,31 @@ export async function POST(
 
     const body = await req.json();
     const validated = CompleteDocumentUploadSchema.parse(body);
+    const idempotencyKey = req.headers.get("idempotency-key");
 
-    const document = await DocumentService.completeUpload(workspaceId, user.id, validated);
+    const { result: document, replayed } = await idempotencyStore.execute(
+      `complete:${workspaceId}:${user.id}:${validated.documentId}`,
+      idempotencyKey,
+      () => DocumentService.completeUpload(workspaceId, user.id, validated)
+    );
     const durationMs = Date.now() - startedAt;
     metrics.recordApiRequest(route, 200, durationMs);
     reqLogger.info("api.request.completed", {
       statusCode: 200,
       durationMs,
       documentId: document.id,
+      replayed,
     });
 
-    return NextResponse.json({ document }, { headers: { "X-Request-Id": requestId } });
+    return NextResponse.json(
+      { document },
+      {
+        headers: {
+          "X-Request-Id": requestId,
+          ...(idempotencyKey ? { "X-Idempotency-Replayed": String(replayed) } : {}),
+        },
+      }
+    );
   } catch (error: any) {
     const durationMs = Date.now() - startedAt;
     if (error.name === "ZodError") {

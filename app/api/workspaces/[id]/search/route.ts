@@ -8,6 +8,7 @@ import { SearchQuerySchema } from "@/schemas/chunks";
 import { hasPermission } from "@/lib/auth/rbac";
 import { getOrCreateRequestId, logger } from "@/lib/observability/logger";
 import { metrics } from "@/lib/observability/metrics";
+import { retrievalCache } from "@/lib/cache/retrieval-cache";
 
 export async function POST(
   req: NextRequest,
@@ -52,6 +53,33 @@ export async function POST(
     const body = await req.json();
     const validated = SearchQuerySchema.parse(body);
 
+    const cacheKeyParams = {
+      workspaceId,
+      query: validated.query,
+      matchThreshold: validated.matchThreshold,
+      matchCount: validated.matchCount,
+    };
+
+    const cachedResults = retrievalCache.get(cacheKeyParams);
+    if (cachedResults) {
+      const durationMs = Date.now() - startedAt;
+      metrics.recordApiRequest(route, 200, durationMs);
+      reqLogger.info("api.request.completed", {
+        statusCode: 200,
+        durationMs,
+        cacheHit: true,
+        resultCount: cachedResults.length,
+      });
+      return NextResponse.json(
+        {
+          query: validated.query,
+          results: cachedResults,
+          count: cachedResults.length,
+        },
+        { headers: { "X-Request-Id": requestId, "X-Cache": "HIT" } }
+      );
+    }
+
     // 3. Generate query vector embedding using Gemini
     const queryEmbedding = await EmbeddingService.generateEmbedding(validated.query);
 
@@ -63,11 +91,14 @@ export async function POST(
       matchCount: validated.matchCount,
     });
 
+    retrievalCache.set(cacheKeyParams, results);
+
     const durationMs = Date.now() - startedAt;
     metrics.recordApiRequest(route, 200, durationMs);
     reqLogger.info("api.request.completed", {
       statusCode: 200,
       durationMs,
+      cacheHit: false,
       resultCount: results.length,
     });
 
@@ -77,7 +108,7 @@ export async function POST(
         results,
         count: results.length,
       },
-      { headers: { "X-Request-Id": requestId } }
+      { headers: { "X-Request-Id": requestId, "X-Cache": "MISS" } }
     );
   } catch (error: any) {
     const durationMs = Date.now() - startedAt;

@@ -371,7 +371,7 @@ phrase or concept contained in that document and see matching passages.
 -   [x] Vector storage
 -   [x] Workspace-scoped semantic search
 -   [x] Retry and reprocessing workflow
--   [ ] Retrieval evaluation examples
+-   [x] Retrieval evaluation examples
 
 ------------------------------------------------------------------------
 
@@ -481,7 +481,7 @@ see the saved conversation.
 -   [x] Conversation and message persistence
 -   [x] Chat UI and streaming/error states
 -   [x] Feedback capture
--   [ ] Initial RAG evaluation dataset
+-   [x] Initial RAG evaluation dataset
 
 ------------------------------------------------------------------------
 
@@ -597,12 +597,12 @@ monitoring.
 ### Sprint 5 exit checklist
 
 -   [x] Rate limits and usage quotas
--   [ ] Idempotency and retry hardening
--   [ ] Optional tenant-safe cache
+-   [x] Idempotency and retry hardening
+-   [x] Optional tenant-safe cache
 -   [x] Audit logs
 -   [x] Monitoring and structured logs
--   [ ] Query and vector-search benchmarks
--   [ ] Security review and negative tests
+-   [x] Query and vector-search benchmarks
+-   [x] Security review and negative tests
 
 ------------------------------------------------------------------------
 
@@ -696,7 +696,7 @@ public technical documentation.
 -   [ ] Security and load tests
 -   [ ] Production deployment
 -   [x] CI/CD
--   [ ] README and architecture diagrams
+-   [x] README and architecture diagrams
 -   [ ] Demo recording
 -   [ ] Interview notes
 -   [ ] Release tag

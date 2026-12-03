@@ -4,6 +4,7 @@ import { ChunkRepository } from "@/repositories/chunk.repository";
 import { MemberRepository } from "@/repositories/member.repository";
 import { logger } from "@/lib/observability/logger";
 import { metrics } from "@/lib/observability/metrics";
+import { retrievalCache } from "@/lib/cache/retrieval-cache";
 import { ExtractionService } from "./extraction.service";
 import { ChunkingService } from "./chunking.service";
 import { EmbeddingService } from "./embedding.service";
@@ -84,6 +85,8 @@ export class IngestionService {
         documentId,
         "COMPLETED"
       );
+
+      retrievalCache.invalidateWorkspace(workspaceId);
 
       // Record audit log
       await MemberRepository.recordAuditLog(
